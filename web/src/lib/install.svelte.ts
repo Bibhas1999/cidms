@@ -1,4 +1,4 @@
-// "Install app": Supreme DMS is a PWA. Chrome, Edge and Android offer an install prompt, which the browser hands
+// "Install app": CIDMS is a PWA. Chrome, Edge and Android offer an install prompt, which the browser hands
 // us as "beforeinstallprompt"; we keep it and show it when someone picks "Install app" in the profile menu.
 // iPhones and iPads (Safari) have no prompt: there, people use Share → Add to Home Screen, so we tell them how.
 

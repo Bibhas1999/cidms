@@ -112,11 +112,11 @@
     await session.logout({ switching: true });
   }
 
-  // Install Supreme DMS as an app (its own window and icon). iPhones: Share → Add to Home Screen.
+  // Install CIDMS as an app (its own window and icon). iPhones: Share → Add to Home Screen.
   async function installApp() {
     menuOpen = false;
     if (install.prompt) {
-      if (await install.run()) notify("Supreme DMS is installed. Open it from your desktop, Start menu or home screen.", { kind: "success" });
+      if (await install.run()) notify("CIDMS is installed. Open it from your desktop, Start menu or home screen.", { kind: "success" });
     } else if (install.ios) {
       notify("Tap the Share button in Safari, then “Add to Home Screen”.", { kind: "info", title: "Install on iPhone or iPad", duration: 15000 });
     }

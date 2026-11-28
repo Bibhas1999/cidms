@@ -1,8 +1,8 @@
 {
-  "name": "supreme-dms-web",
+  "name": "cidms-web",
   "private": true,
   "type": "module",
-  "description": "Supreme DMS browser app: Svelte 5 single-page app, built into web/dist and served by FastAPI.",
+  "description": "CIDMS browser app: Svelte 5 single-page app, built into web/dist and served by FastAPI.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

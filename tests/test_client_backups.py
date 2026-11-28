@@ -120,6 +120,42 @@ def test_a_copy_from_another_version_is_kept_but_not_restored(centre):  # noqa: 
     assert centre["owner"].get(f"/api/backups/{copy['id']}/download?format=xlsx").status_code == 200
 
 
+def test_old_copies_can_be_deleted_by_hand_but_the_most_recent_ten_cannot(centre, folder):  # noqa: F811
+    owner = centre["owner"]
+    tenant_id = centre["tenant"].id
+    now = datetime.now(UTC)
+    ids = []
+    with scoped_session(tenant_id) as db, db.begin():
+        schema = cb.schema_version(db)
+        for i in range(12):
+            when = now - timedelta(minutes=12 - i)  # i=0 the oldest, i=11 the most recent
+            b = ClientBackup(tenant_id=tenant_id, trigger="manual", status="ok", started_at=when, finished_at=when,
+                             file=f"old-{i}.cidms.json.gz", schema_version=schema)
+            db.add(b)
+            db.flush()
+            ids.append(b.id)
+    folder_dir = folder / str(tenant_id)
+    folder_dir.mkdir(parents=True, exist_ok=True)
+    for i in range(12):
+        (folder_dir / f"old-{i}.cidms.json.gz").write_bytes(b"x")
+
+    runs = {r["id"]: r for r in owner.get("/api/backups").json()["runs"]}
+    assert runs[str(ids[0])]["deletable"] and runs[str(ids[1])]["deletable"]          # the two oldest: free to delete
+    assert not runs[str(ids[2])]["deletable"] and not runs[str(ids[11])]["deletable"]  # the ten most recent: always kept
+
+    r = owner.delete(f"/api/backups/{ids[2]}")
+    assert r.status_code == 422
+    assert (folder_dir / "old-2.cidms.json.gz").exists()
+
+    r = owner.delete(f"/api/backups/{ids[0]}")
+    assert r.status_code == 200
+    assert not (folder_dir / "old-0.cidms.json.gz").exists()
+    runs = {row["id"]: row for row in r.json()["runs"]}
+    assert runs[str(ids[0])]["available"] is False    # the record stays; it just isn't kept any more
+
+    assert owner.delete(f"/api/backups/{ids[0]}").status_code == 404
+
+
 def test_the_schedule_runs_each_centre_at_its_own_time(centre):  # noqa: F811
     owner = centre["owner"]
     r = owner.put("/api/backups", json={"enabled": True, "every_days": 1, "at_time": "02:15", "keep_days": 0})

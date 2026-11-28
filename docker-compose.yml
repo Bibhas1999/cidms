@@ -1,4 +1,4 @@
-# Local development: the Supreme DMS database.
+# Local development: the CIDMS database.
 #
 #   docker compose up -d
 #   python -m alembic upgrade head
@@ -39,7 +39,7 @@ services:
   orthanc:
     image: orthancteam/orthanc:latest@sha256:d2705f2c56547e55ce9bc2250fd22d05d326493b3f3d9fa191ecb7db8ca6b5a2
     environment:
-      ORTHANC__NAME: "Supreme DMS images"
+      ORTHANC__NAME: "CIDMS images"
       ORTHANC__DICOM_AET: SUPREME
       ORTHANC__AUTHENTICATION_ENABLED: "true"
       ORTHANC__REGISTERED_USERS: '{"${ORTHANC_USER:-supreme}": "${ORTHANC_PASSWORD:-local-orthanc-only}"}'

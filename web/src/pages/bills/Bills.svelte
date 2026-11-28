@@ -10,7 +10,8 @@
   import type { RowAction } from "../../components/RowMenu.svelte";
   import StatCard from "../../components/StatCard.svelte";
   import StatusBadge from "../../components/StatusBadge.svelte";
-  import { get } from "../../lib/api";
+  import { get, post } from "../../lib/api";
+  import { confirmDialog } from "../../lib/confirm.svelte";
   import { PAYMENT_MODES, type BillPage, type Doctor, type LabTest } from "../../lib/bill-types";
   import { rangeLabel, thisMonth } from "../../lib/dates";
   import { count, dateTime, longDate, rupees, timeOf } from "../../lib/format";
@@ -18,11 +19,13 @@
   import { navigate, router, setQuery } from "../../lib/router.svelte";
   import { session } from "../../lib/session.svelte";
   import { tooltip } from "../../lib/tooltip";
+  import { notify, notifyError } from "../../lib/toast.svelte";
   import type { BillSummary, Department, Page, Staff } from "../../lib/types";
 
   // All bills, or (at /dues) only bills with money still owed, oldest first for whoever chases them.
   // Every filter is in the address (FilterBar), so a filtered list can be shared and survives a reload.
   const dues = $derived(router.path === "/dues");
+  const holdList = $derived(!dues && router.query.get("status") === "on_hold");
 
   const q = $derived(router.query);
   // Dues isn't paginated (see below) - every due bill is fetched (100 at a time, the server's own cap), not
@@ -115,6 +118,18 @@
 
   function actionsFor(b: BillSummary): RowAction[] {
     const live = b.status !== "cancelled";
+    if (holdList) return [
+      { label: "Edit bill", icon: "edit", href: `/bills/${b.id}?edit=1` },
+      { label: "Confirm bill", icon: "check", onclick: async () => {
+        try { await post(`/api/bills/${b.id}/confirm`, {}); notify("The bill is confirmed."); reload++; }
+        catch (e) { notifyError(e, { title: "Couldn't confirm the bill" }); }
+      } },
+      { label: "Delete bill", icon: "x", tone: "danger", onclick: async () => {
+        if (!(await confirmDialog({ title: `Delete bill ${b.invoice_no}?`, message: "It will be cancelled and kept in the records for audit. This cannot be undone.", confirmLabel: "Delete bill", tone: "danger" }))) return;
+        try { await post(`/api/bills/${b.id}/cancel`, { reason: "Removed from hold list" }); notify("The bill was cancelled."); reload++; }
+        catch (e) { notifyError(e, { title: "Couldn't delete the bill" }); }
+      } },
+    ];
     // Dues: just the one thing this page is for, nothing else to choose from.
     if (dues) {
       return live && Number(b.due) > 0
@@ -165,8 +180,8 @@
 {#snippet payCell(b: BillSummary)}<StatusBadge bill={b} />{/snippet}
 {#snippet byCell(b: BillSummary)}<span class="nowrap text-sm" use:tooltip={`Billed ${dateTime(b.created_at)}`}>{b.created_by_name ? nice(b.created_by_name) : "—"}</span>{/snippet}
 
-<PageHeader eyebrow="Front Desk" title={dues ? "Dues" : "Bills"}
-            description={dues ? "Bills with money still owed, oldest first. Open one to collect what's due; every instalment is kept." : "Every bill, newest first. Search by patient, mobile or bill number."}>
+<PageHeader eyebrow="Front Desk" title={dues ? "Dues" : holdList ? "Hold list" : "Bills"}
+            description={dues ? "Bills with money still owed, oldest first. Open one to collect what's due; every instalment is kept." : holdList ? "Bills waiting to be edited, confirmed or cancelled." : "Confirmed and cancelled bills, newest first. Held bills are listed separately."}>
   {#snippet actions()}
     <DateRange {from} {to} id="bills" anyLabel="All time" compact onchange={setDates} />
   {/snippet}
@@ -195,6 +210,12 @@
 {/if}
 
 <section class="card" aria-label={dues ? "Dues" : "Bills"}>
+  {#if !dues}
+    <nav class="tabs" aria-label="Bill lists">
+      <a class="tab" aria-selected={!holdList} href="/bills">Bills</a>
+      <a class="tab" aria-selected={holdList} href="/bills?status=on_hold">On hold</a>
+    </nav>
+  {/if}
   <FilterBar placeholder="Patient name, mobile or bill number…" searchLabel="Search bills" {moreKeys} noun={dues ? "dues" : "bills"}
              labels={{ from: "Dates", status: "Status", payment: "Payment", due: "Payment", mode: "Paid by", doctor_id: "Referred by",
                        self_referred: "Self-referred", department_id: "Department", test_id: "Test", created_by: "Billed by",

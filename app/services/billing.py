@@ -110,6 +110,10 @@ class BillingService:
             q = q.where(Invoice.bill_date <= f.date_to)
         if f.status:
             q = q.where(Invoice.status == f.status)
+        else:
+            # Held bills live in their own list and are excluded from the ordinary bill list,
+            # dues and exports unless a caller explicitly asks for them.
+            q = q.where(Invoice.status != "on_hold")
         live = Invoice.status != "cancelled"
         if f.payment == "due":          # anything still owed
             q = q.where(Invoice.due > 0, live)
@@ -312,6 +316,9 @@ class BillingService:
             raise Invalid(f"The payment ({rupees(taking)}) is more than the bill ({rupees(invoice.total)}).", "payments")
         for p in data.payments:
             self._take(invoice, "payment", p.mode, p.amount, p.reference, p.note, at=made_offline)
+        if data.hold:
+            invoice.held_at = utcnow()
+            self._settle(invoice)
         self.db.add(invoice)
         self.db.flush()
         self.audit.record(self.tenant_id, self.current.id, "bill.created", "invoice", invoice.id, {
@@ -527,7 +534,7 @@ class BillingService:
     def day_summary(self, day: date) -> dict:
         t = self.tenant_id
         bills = self.db.execute(select(func.count(), func.coalesce(func.sum(Invoice.total), 0), func.coalesce(func.sum(Invoice.discount_amount), 0))
-                                .where(Invoice.tenant_id == t, Invoice.bill_date == day, Invoice.status != "cancelled")).one()
+                                .where(Invoice.tenant_id == t, Invoice.bill_date == day, Invoice.status == "confirmed")).one()
         signed = case((Payment.kind == "payment", Payment.amount), else_=-Payment.amount)
         by_mode = dict(self.db.execute(select(Payment.mode, func.sum(signed)).where(Payment.tenant_id == t, Payment.received_on == day)
                                        .group_by(Payment.mode)).all())
@@ -537,10 +544,10 @@ class BillingService:
             select(func.coalesce(func.sum(Payment.amount), 0)).join(Invoice, Invoice.id == Payment.invoice_id)
             .where(Payment.tenant_id == t, Payment.received_on == day, Payment.kind == "payment", Invoice.bill_date < day)) or 0
         outstanding = self.db.scalar(select(func.coalesce(func.sum(Invoice.due), 0))
-                                     .where(Invoice.tenant_id == t, Invoice.due > 0, Invoice.status != "cancelled")) or 0
+                                     .where(Invoice.tenant_id == t, Invoice.due > 0, Invoice.status == "confirmed")) or 0
         statuses = dict(self.db.execute(
             select(InvoiceItem.status, func.count()).join(Invoice, Invoice.id == InvoiceItem.invoice_id)
-            .where(InvoiceItem.tenant_id == t, Invoice.bill_date == day, and_(Invoice.status != "cancelled", InvoiceItem.status != CANCELLED))
+            .where(InvoiceItem.tenant_id == t, Invoice.bill_date == day, and_(Invoice.status == "confirmed", InvoiceItem.status != CANCELLED))
             .group_by(InvoiceItem.status)).all())
         collected = {mode: q2(v) for mode, v in by_mode.items()}
         return {
@@ -553,7 +560,7 @@ class BillingService:
     def desk_summary(self, today: date, date_from: date | None = None, date_to: date | None = None) -> dict:
         """Bills, total amount, collected and dues for a period (no start date: since the first bill)."""
         t = self.tenant_id
-        live = and_(Invoice.tenant_id == t, Invoice.status != "cancelled")
+        live = and_(Invoice.tenant_id == t, Invoice.status == "confirmed")
         to = min(date_to or today, today)
         all_time = date_from is None
         frm = min(date_from or self.db.scalar(select(func.min(Invoice.bill_date)).where(Invoice.tenant_id == t)) or to, to)

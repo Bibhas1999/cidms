@@ -4,7 +4,8 @@
   import Icon from "./Icon.svelte";
   import InfoTip from "./InfoTip.svelte";
   import RowMenu, { type RowAction } from "./RowMenu.svelte";
-  import { ApiError, get, post, put } from "../lib/api";
+  import { ApiError, api, get, post, put } from "../lib/api";
+  import { confirmDialog } from "../lib/confirm.svelte";
   import PasswordInput from "./PasswordInput.svelte";
   import { count, dateTime } from "../lib/format";
   import { notify, notifyError } from "../lib/toast.svelte";
@@ -14,11 +15,13 @@
   // by the platform for any client (base "/api/platform/clients/<id>/backups", without the schedule).
   let { base, schedule = true, who = "your centre" }: { base: string; schedule?: boolean; who?: string } = $props();
 
+  const KEEP_MIN = 10; // matches app/services/client_backups.py: the most recent copies that can't be deleted by hand
+
   interface Option { days: number; label: string }
   interface Run {
     id: string; trigger: "scheduled" | "manual" | "restore"; status: "running" | "ok" | "failed"; started_at: string;
     finished_at: string | null; requested_by_name: string; file: string; size_bytes: number; counts: Record<string, number>;
-    message: string; available: boolean; restorable: boolean;
+    message: string; available: boolean; restorable: boolean; deletable: boolean;
   }
   interface Overview {
     settings: { enabled: boolean; every_days: number; at_time: string; keep_days: number; next_run_at: string | null };
@@ -97,6 +100,17 @@
     }
   }
 
+  async function deleteBackup(r: Run) {
+    if (!(await confirmDialog({ title: "Delete this copy?", confirmLabel: "Delete", tone: "danger",
+                               message: `The copy from ${dateTime(r.finished_at ?? r.started_at)} is removed for good. This can't be undone.` }))) return;
+    try {
+      load(await api<Overview>("DELETE", `${base}/${r.id}`));
+      notify("The copy is deleted.");
+    } catch (err) {
+      notifyError(err, { title: "Couldn't delete the copy" });
+    }
+  }
+
   function actionsFor(r: Run): RowAction[] {
     if (r.trigger === "restore" || r.status !== "ok") return [];
     const gone = "This copy isn't kept any more.";
@@ -108,6 +122,9 @@
       { label: "Restore…", icon: "refresh", tone: "danger", disabled: !r.restorable || !!data?.busy,
         hint: !r.available ? gone : !r.restorable ? "Made by an earlier version of CIDMS: download only" : data?.busy ? "A backup or restore is running" : "Bring this copy's records back, without removing anything made since",
         onclick: () => { restoring = r; typed = ""; password = ""; passwordError = ""; restoreOpen = true; } },
+      { label: "Delete", icon: "trash", tone: "danger", disabled: !r.deletable,
+        hint: !r.available ? gone : !r.deletable ? `One of the ${KEEP_MIN} most recent copies: always kept` : "Remove this copy's file for good",
+        onclick: () => deleteBackup(r) },
     ];
   }
 

@@ -211,7 +211,7 @@ class ApiCaller:
 
 def authenticate(db: Session, tenant: TenantRef | None, raw: str, ip: str) -> ApiCaller:
     if tenant is None:
-        raise Unauthorized("API keys work only at your centre's own address, e.g. https://<centre>.supremedms.in/api/v1.")
+        raise Unauthorized("API keys work only at your centre's own address, e.g. https://<centre>.cidms.duckdns.org/api/v1.")
     raw = (raw or "").strip()
     if not raw:
         raise Unauthorized("Send your API key in the Authorization header: Authorization: Bearer sdms_live_…")

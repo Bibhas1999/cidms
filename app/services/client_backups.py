@@ -43,6 +43,7 @@ TABLES = ["tenant_settings", "counters", "departments", "test_types", "tests", "
           "report_shares", "message_deliveries", "imaging_studies", "doctor_signatures"]
 STALE = timedelta(hours=2)   # a copy still "running" this long was cut off
 CHUNK = 1000                 # rows per INSERT when restoring
+KEEP_MIN = 10                # the most recent kept copies: always enough to fall back on, so they can't be deleted by hand
 
 
 # ---------- where the copies are ----------
@@ -84,11 +85,19 @@ def _running(db: Session, tenant_id: uuid.UUID) -> ClientBackup | None:
                                                 ClientBackup.started_at > utcnow() - STALE))
 
 
+def _protected_ids(db: Session, tenant_id: uuid.UUID) -> set[uuid.UUID]:
+    """The most recent KEEP_MIN kept copies (across all of them, not just the 30 shown): can't be deleted by hand."""
+    return set(db.scalars(select(ClientBackup.id).where(ClientBackup.tenant_id == tenant_id, ClientBackup.status == "ok",
+                                                         ClientBackup.trigger != "restore")
+                          .order_by(func.coalesce(ClientBackup.finished_at, ClientBackup.started_at).desc()).limit(KEEP_MIN)))
+
+
 def overview(db: Session, tenant_id: uuid.UUID) -> dict:
     s = settings_row(db, tenant_id)
     rows = list(db.scalars(select(ClientBackup).where(ClientBackup.tenant_id == tenant_id)
                            .order_by(func.coalesce(ClientBackup.finished_at, ClientBackup.started_at).desc()).limit(30)))
     current = schema_version(db)
+    protected = _protected_ids(db, tenant_id)
     return {
         "settings": {"enabled": s.enabled, "every_days": s.every_days, "at_time": s.at_time, "keep_days": s.keep_days,
                      "next_run_at": s.next_run_at},
@@ -99,6 +108,7 @@ def overview(db: Session, tenant_id: uuid.UUID) -> dict:
             "requested_by_name": b.requested_by_name, "file": b.file, "size_bytes": b.size_bytes, "counts": b.counts,
             "message": b.message, "available": path_of(b) is not None,
             "restorable": path_of(b) is not None and b.schema_version == current,
+            "deletable": path_of(b) is not None and b.trigger != "restore" and b.id not in protected,
         } for b in rows],
         "busy": _running(db, tenant_id) is not None,
     }
@@ -170,6 +180,17 @@ def get_backup(db: Session, tenant_id: uuid.UUID, backup_id: uuid.UUID) -> Clien
     if b is None or b.tenant_id != tenant_id or path_of(b) is None:
         raise NotFound("That copy isn't kept any more.")
     return b
+
+
+def delete_backup(db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID, backup_id: uuid.UUID) -> dict:
+    """Delete one kept copy's file by hand. The most recent KEEP_MIN are kept no matter what, so there's always
+    something to fall back on."""
+    b = get_backup(db, tenant_id, backup_id)
+    if backup_id in _protected_ids(db, tenant_id):
+        raise Invalid(f"The {KEEP_MIN} most recent copies can't be deleted.")
+    path_of(b).unlink(missing_ok=True)
+    AuditService(db).record(tenant_id, user_id, "backups.deleted", "client_backups", b.id, {})
+    return overview(db, tenant_id)
 
 
 # ---------- making a copy ----------

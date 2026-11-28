@@ -57,7 +57,7 @@ cd web && npm install && npm run dev       # in a second terminal (Vite passes /
 | Address | Who | First sign-in |
 | --- | --- | --- |
 | http://supreme.localhost:5173 | Supreme Health Care staff | `owner@supreme.local` / `Change-me-now-1` |
-| http://admin.localhost:5173 | Platform staff | `owner@supremedms.local` / `Change-me-now-1` |
+| http://admin.localhost:5173 | Platform staff | `owner@cidms.local` / `Change-me-now-1` |
 
 Both are asked to choose a new password at first sign-in. Edge and Chrome send every `*.localhost` address to this
 machine, so nothing else needs setting up. To use FastAPI alone, run `cd web && npm run build` and open port 8000.
@@ -125,7 +125,7 @@ Settings come from environment variables (or `.env`); the names match `app/core/
 | `WHATSAPP_PROVIDER` | empty | empty = off, or `meta` |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_API_VERSION`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` | | |
 | **Seed** | | |
-| `SEED_PLATFORM_OWNER_EMAIL` / `_PASSWORD` | `owner@supremedms.local` / `Change-me-now-1` | refused in production |
+| `SEED_PLATFORM_OWNER_EMAIL` / `_PASSWORD` | `owner@cidms.local` / `Change-me-now-1` | refused in production |
 | `SEED_SUPREME_OWNER_EMAIL` / `_PASSWORD` | `owner@supreme.local` / `Change-me-now-1` | |
 
 Read elsewhere: `WORKER_CONCURRENCY` (worker, default 2), `RCLONE_REMOTE` (off-site copies in `deploy/backup.sh`),

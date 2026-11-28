@@ -1,7 +1,7 @@
 [project]
-name = "supreme-dms"
+name = "cidms"
 version = "0.1.0"
-description = "Supreme DMS: billing, reports and imaging for diagnostic centres, OPDs and clinics (multi-client)."
+description = "CIDMS: billing, reports and imaging for diagnostic centres, OPDs and clinics (multi-client)."
 requires-python = ">=3.11"
 
 [tool.ruff]

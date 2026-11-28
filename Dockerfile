@@ -1,8 +1,8 @@
-# Supreme DMS: one image serving the API and the built Svelte app.
-#   docker build -t supreme-dms .
-#   docker run --env-file .env -p 8000:8000 supreme-dms
+# CIDMS: one image serving the API and the built Svelte app.
+#   docker build -t cidms .
+#   docker run --env-file .env -p 8000:8000 cidms
 # Migrations run as a separate step before the new image takes traffic:
-#   docker run --env-file .env supreme-dms python -m alembic upgrade head
+#   docker run --env-file .env cidms python -m alembic upgrade head
 
 FROM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS web
 WORKDIR /web

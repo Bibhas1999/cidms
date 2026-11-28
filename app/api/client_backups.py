@@ -70,6 +70,13 @@ def restore(backup_id: uuid.UUID, data: BackupRestoreIn, db: Session = DB, curre
     return cb.request_restore(db, current.tenant.id, current.id, backup_id)
 
 
+@router.delete("/api/backups/{backup_id}")
+def delete(backup_id: uuid.UUID, db: Session = DB, current: CurrentUser = Depends(_owner)):
+    """Delete one kept copy's file by hand. The most recent ones are always kept, so this never leaves nothing
+    to fall back on."""
+    return cb.delete_backup(db, current.tenant.id, current.id, backup_id)
+
+
 # ---------- any client, from the platform ----------
 
 def _client(db: Session, tenant_id: uuid.UUID) -> Tenant:
@@ -103,3 +110,8 @@ def client_restore(tenant_id: uuid.UUID, backup_id: uuid.UUID, data: BackupResto
                    current: CurrentUser = PLATFORM):
     confirm_identity(current, data.password)
     return cb.request_restore(db, _client(db, tenant_id).id, current.id, backup_id)
+
+
+@router.delete("/api/platform/clients/{tenant_id}/backups/{backup_id}")
+def client_delete(tenant_id: uuid.UUID, backup_id: uuid.UUID, db: Session = DB, current: CurrentUser = PLATFORM):
+    return cb.delete_backup(db, _client(db, tenant_id).id, current.id, backup_id)
