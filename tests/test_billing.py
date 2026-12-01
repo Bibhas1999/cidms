@@ -95,10 +95,21 @@ def test_holding_a_bill_clears_its_discount_and_makes_the_full_subtotal_due(cent
     assert money(held["total"]) == money(held["subtotal"]) == Decimal("600.00")
     assert money(held["paid"]) == Decimal("0") and money(held["due"]) == Decimal("600.00")
 
+    line = held["items"][0]
+    discounted_while_held = owner.put(f"/api/bills/{discounted['id']}", json={
+        "lines": [{"id": line["id"]}], "discount_type": "percent", "discount_value": "10",
+        "reason": "Approved discount",
+    })
+    assert discounted_while_held.status_code == 200, discounted_while_held.text
+    updated = discounted_while_held.json()
+    assert updated["status"] == "on_hold" and updated["discount_type"] == "percent"
+    assert money(updated["discount_amount"]) == Decimal("60.00")
+    assert money(updated["total"]) == money(updated["due"]) == Decimal("540.00")
+
     confirmed = owner.post(f"/api/bills/{discounted['id']}/confirm").json()
     assert confirmed["status"] == "confirmed"
-    assert confirmed["discount_type"] == "none" and money(confirmed["discount_amount"]) == Decimal("0")
-    assert money(confirmed["total"]) == money(confirmed["due"]) == Decimal("600.00")
+    assert confirmed["discount_type"] == "percent" and money(confirmed["discount_amount"]) == Decimal("60.00")
+    assert money(confirmed["total"]) == money(confirmed["due"]) == Decimal("540.00")
 
     made_held = bill(front, tests, ["Lipid profile"], discount_type="amount", discount_value="50", hold=True).json()
     assert made_held["status"] == "on_hold"

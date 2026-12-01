@@ -389,8 +389,8 @@ class BillingService:
         invoice.referring_doctor_phone = (data.referring_doctor_phone if data.referring_doctor_phone is not None
                                           else doctor.phone if doctor else "")
         invoice.notes = data.notes.strip()
-        # Discounts are cleared on hold and cannot be reintroduced while the bill remains held.
-        self._price(invoice, "none", ZERO)
+        # A hold clears discounts; while held, the staff can then apply or change one as needed.
+        self._price(invoice, data.discount_type, data.discount_value)
         if invoice.due < 0:
             raise Invalid(f"{rupees(invoice.paid)} has been paid, more than the new total of {rupees(invoice.total)}. "
                           f"Refund {rupees(-invoice.due)} first, then change the bill.", "lines")
