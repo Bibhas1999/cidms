@@ -49,7 +49,8 @@
   const visible = $derived(SECTIONS.filter((s) => s.show()));
   const groups = $derived([...new Set(visible.map((s) => s.group))]);
   const tabs = $derived(visible.filter((s) => s.component));
-  const wanted = $derived(params.section ?? ({ "/staff": "staff", "/activity": "activity" } as Record<string, string>)[router.path] ?? "profile");
+  const wanted = $derived(params.section ?? ({ "/settings/staff": "staff", "/settings/roles": "roles",
+    "/staff": "staff", "/activity": "activity" } as Record<string, string>)[router.path] ?? "profile");
   const current = $derived(tabs.find((s) => s.id === wanted) ?? tabs[0]);
 
   // An old link to a section that's since become its own page (Password): send it on, same as clicking it here.
