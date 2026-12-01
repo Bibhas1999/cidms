@@ -401,7 +401,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: 1; backgr
   white-space: nowrap; transition: color .15s, border-color .15s;
 }
 .tab:hover { border-color: var(--muted) var(--muted) var(--border); color: var(--primary); }
-.tab[aria-selected="true"] { color: var(--foreground); background: var(--background); border-color: var(--border) var(--border) var(--background); }
+.tab[aria-selected="true"], .tab[aria-current="page"] { color: var(--foreground); background: var(--background); border-color: var(--border) var(--border) var(--background); }
 
 /* ---------- Dialog ------------------------------------------------------- */
 

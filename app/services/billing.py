@@ -108,12 +108,9 @@ class BillingService:
             q = q.where(Invoice.bill_date >= f.date_from)
         if f.date_to:
             q = q.where(Invoice.bill_date <= f.date_to)
-        if f.status:
-            q = q.where(Invoice.status == f.status)
-        else:
-            # Held bills live in their own list and are excluded from the ordinary bill list,
-            # dues and exports unless a caller explicitly asks for them.
-            q = q.where(Invoice.status != "on_hold")
+        # Held bills live in their own list and are excluded from the ordinary bill list,
+        # dues and exports unless a caller explicitly asks for them.
+        q = q.where(Invoice.status == f.status) if f.status else q.where(Invoice.status != "on_hold")
         live = Invoice.status != "cancelled"
         if f.payment == "due":          # anything still owed
             q = q.where(Invoice.due > 0, live)

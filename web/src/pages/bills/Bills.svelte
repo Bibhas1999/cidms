@@ -212,8 +212,8 @@
 <section class="card" aria-label={dues ? "Dues" : "Bills"}>
   {#if !dues}
     <nav class="tabs" aria-label="Bill lists">
-      <a class="tab" aria-selected={!holdList} href="/bills">Bills</a>
-      <a class="tab" aria-selected={holdList} href="/bills?status=on_hold">On hold</a>
+      <a class="tab" aria-current={!holdList ? "page" : undefined} href="/bills">Bills</a>
+      <a class="tab" aria-current={holdList ? "page" : undefined} href="/bills?status=on_hold">On hold</a>
     </nav>
   {/if}
   <FilterBar placeholder="Patient name, mobile or bill number…" searchLabel="Search bills" {moreKeys} noun={dues ? "dues" : "bills"}
