@@ -192,12 +192,14 @@ class BillingService:
             return doc
         return CatalogueService(self.db, self.current).doctor_by_name_or_new(name)
 
-    def _new_line(self, invoice: Invoice, position: int, test: LabTest, quantity: int) -> InvoiceItem:
+    def _new_line(self, invoice: Invoice, position: int, test: LabTest, quantity: int,
+                  unit_price: Decimal | None = None) -> InvoiceItem:
         is_imaging = bool(test.test_type and test.test_type.is_imaging)
+        price = q2(test.price if unit_price is None else unit_price)
         item = InvoiceItem(
             tenant_id=self.tenant_id, position=position, test_id=test.id, test_name=test.name,
             department_id=test.department_id, department_name=test.department.name, is_imaging=is_imaging,
-            unit_price=q2(test.price), quantity=quantity, amount=q2(test.price * quantity), status="billed",
+            unit_price=price, quantity=quantity, amount=q2(price * quantity), status="billed",
             accession_no=self._accession(invoice.bill_date) if is_imaging else "",
         )
         invoice.items.append(item)
@@ -337,7 +339,10 @@ class BillingService:
             raise Conflict("This bill is fully paid, so it can't be changed.")
         if invoice.status != "on_hold":
             raise Conflict("Put the bill on hold first, then change it.")
-        before = {"total": str(invoice.total), "tests": [i.test_name for i in invoice.items if i.status != CANCELLED]}
+        before = {"total": str(invoice.total), "tests": [
+            {"name": i.test_name, "unit_price": str(i.unit_price), "quantity": i.quantity}
+            for i in invoice.items if i.status != CANCELLED
+        ]}
         existing = {i.id: i for i in invoice.items}
         kept: set[uuid.UUID] = set()
         tests = self._tests(data.lines)
@@ -347,15 +352,18 @@ class BillingService:
                 item = existing.get(line.id)
                 if item is None or item.status == CANCELLED:
                     raise Invalid("A line on this bill has changed. Refresh the page and try again.", "lines")
-                if item.quantity != line.quantity:
+                price_changed = line.unit_price is not None and q2(line.unit_price) != item.unit_price
+                if item.quantity != line.quantity or price_changed:
                     if item.status != "billed":
-                        raise Invalid(f"{item.test_name} is already {item.status}; its quantity can't change.", "lines")
+                        raise Invalid(f"{item.test_name} is already {item.status}; its quantity or price can't change.", "lines")
                     item.quantity = line.quantity
+                    if line.unit_price is not None:
+                        item.unit_price = q2(line.unit_price)
                     item.amount = q2(item.unit_price * line.quantity)
                 kept.add(item.id)
             else:
                 position += 1
-                self._new_line(invoice, position, tests[line.test_id], line.quantity)
+                self._new_line(invoice, position, tests[line.test_id], line.quantity, line.unit_price)
         for item in invoice.items:
             if item.id in existing and item.id not in kept and item.status != CANCELLED:
                 if item.status != "billed":
@@ -373,7 +381,10 @@ class BillingService:
         self.db.flush()
         self.audit.record(self.tenant_id, self.current.id, "bill.updated", "invoice", invoice.id, {
             "reason": data.reason, "total": [before["total"], str(invoice.total)],
-            "tests": [before["tests"], [i.test_name for i in invoice.items if i.status != CANCELLED]]})
+            "tests": [before["tests"], [
+                {"name": i.test_name, "unit_price": str(i.unit_price), "quantity": i.quantity}
+                for i in invoice.items if i.status != CANCELLED
+            ]]})
         if getattr(self, "_over_limit", None):
             events.discount_over_limit(self.db, invoice, self.current, self._over_limit)
         return invoice

@@ -187,6 +187,7 @@ class BillLineIn(BaseModel):
     id: uuid.UUID | None = None          # an existing line on the bill (when editing)
     test_id: uuid.UUID | None = None     # a new line
     quantity: int = Field(default=1, ge=1, le=20)
+    unit_price: Money | None = Field(default=None, ge=0, le=10_000_000, decimal_places=2)
 
     @model_validator(mode="after")
     def _one(self) -> "BillLineIn":

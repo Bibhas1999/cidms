@@ -266,8 +266,16 @@ def test_hold_change_tests_confirm_and_cancel_are_open_to_any_signed_in_user(cen
     b = bill(front, t, ["CBC"]).json()
     url = f"/api/bills/{b['id']}"
     assert front.post(f"{url}/hold", json={"reason": "Doctor wants to add a test"}).status_code == 200
-    changed = front.put(url, json={"lines": [{"test_id": t["Lipid profile"]}], "reason": "Add lipid profile"})
-    assert changed.status_code == 200
+    cbc = next(i for i in b["items"] if i["test_name"] == "CBC")
+    changed = front.put(url, json={"lines": [
+        {"id": cbc["id"], "quantity": 1, "unit_price": "350.00"},
+        {"test_id": t["Lipid profile"], "quantity": 1, "unit_price": "700.00"},
+    ], "reason": "Add lipid profile and update prices"})
+    assert changed.status_code == 200, changed.text
+    updated = changed.json()
+    assert money(updated["total"]) == Decimal("1050.00")
+    assert {i["test_name"]: money(i["unit_price"]) for i in updated["items"]} == {
+        "CBC": Decimal("350.00"), "Lipid profile": Decimal("700.00")}
     assert front.post(f"{url}/confirm", json={}).status_code == 200
     assert front.post(f"{url}/cancel", json={"reason": "Patient changed their mind"}).status_code == 200
 

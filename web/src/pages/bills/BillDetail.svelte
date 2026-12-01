@@ -2,6 +2,7 @@
   import { connection } from "../../lib/connection.svelte";
   import { outbox } from "../../lib/outbox.svelte";
   import { FEATURES } from "../../lib/features";
+  import Card from "../../components/Card.svelte";
   import FormDialog from "../../components/FormDialog.svelte";
   import EditTestsDialog from "../../components/EditTestsDialog.svelte";
   import Field from "../../components/Field.svelte";
@@ -331,35 +332,31 @@
     </div>
 
     <div class="stack">
-      <section class="card" aria-labelledby="patient-title">
-        <div class="card-header"><h2 class="card-title" id="patient-title">Patient</h2>
+      <Card title="Patient">
+        {#snippet actions()}
           <div class="row" style="gap: 4px">
             {#if linkedPatient}<a class="btn btn-ghost btn-sm" href="/patients/{linkedPatient.id}">Open</a>{/if}
             {#if live && canEditParties}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Edit patient details" use:tooltip={"Edit patient details"} onclick={openPatientEdit}><Icon name="edit" size="sm" /></button>{/if}
           </div>
-        </div>
-        <div class="card-content">
-          <dl class="dl" style="grid-template-columns: 1fr">
-            <div><dt>Name</dt><dd class="font-semibold">{bill.patient_name}</dd></div>
-            <div><dt>Age and gender</dt><dd>{[bill.patient_age, bill.patient_gender].filter(Boolean).join(" · ") || "—"}</dd></div>
-            <div><dt>Mobile</dt><dd class="tabular">{bill.patient_mobile || "—"}</dd></div>
-            {#if bill.guardian_name}<div><dt>Guardian (C/O)</dt><dd>{bill.guardian_name}</dd></div>{/if}
-            {#if bill.patient_address}<div><dt>Address</dt><dd>{bill.patient_address}</dd></div>{/if}
-          </dl>
-        </div>
-      </section>
-      <section class="card" aria-labelledby="referral-title">
-        <div class="card-header"><h2 class="card-title" id="referral-title">Referral</h2>
+        {/snippet}
+        <dl class="dl" style="grid-template-columns: 1fr">
+          <div><dt>Name</dt><dd class="font-semibold">{bill.patient_name}</dd></div>
+          <div><dt>Age and gender</dt><dd>{[bill.patient_age, bill.patient_gender].filter(Boolean).join(" · ") || "—"}</dd></div>
+          <div><dt>Mobile</dt><dd class="tabular">{bill.patient_mobile || "—"}</dd></div>
+          {#if bill.guardian_name}<div><dt>Guardian (C/O)</dt><dd>{bill.guardian_name}</dd></div>{/if}
+          {#if bill.patient_address}<div><dt>Address</dt><dd>{bill.patient_address}</dd></div>{/if}
+        </dl>
+      </Card>
+      <Card title="Referral">
+        {#snippet actions()}
           {#if live && canEditParties}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Edit referrer" use:tooltip={"Edit referrer"} onclick={openDoctorEdit}><Icon name="edit" size="sm" /></button>{/if}
-        </div>
-        <div class="card-content">
-          <dl class="dl" style="grid-template-columns: 1fr">
-            <div><dt>Referred by</dt><dd>{bill.referring_doctor_name || "Self"}</dd></div>
-            <div><dt>Billed</dt><dd>{dateTime(bill.created_at)} by {bill.created_by_name || "—"}</dd></div>
-            {#if bill.notes}<div><dt>Notes</dt><dd>{bill.notes}</dd></div>{/if}
-          </dl>
-        </div>
-      </section>
+        {/snippet}
+        <dl class="dl" style="grid-template-columns: 1fr">
+          <div><dt>Referred by</dt><dd>{bill.referring_doctor_name || "Self"}</dd></div>
+          <div><dt>Billed</dt><dd>{dateTime(bill.created_at)} by {bill.created_by_name || "—"}</dd></div>
+          {#if bill.notes}<div><dt>Notes</dt><dd>{bill.notes}</dd></div>{/if}
+        </dl>
+      </Card>
     </div>
   </div>
 
