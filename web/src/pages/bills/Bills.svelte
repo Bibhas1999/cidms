@@ -187,6 +187,11 @@
 {#snippet paidCell(b: BillSummary)}<span class="money">{rupees(b.paid)}</span>{/snippet}
 {#snippet dueCell(b: BillSummary)}<span class="money" class:money-due={Number(b.due) > 0}>{rupees(b.due)}</span>{/snippet}
 {#snippet payCell(b: BillSummary)}<StatusBadge bill={b} />{/snippet}
+{#snippet reportCell(b: BillSummary)}
+  {@const reportLabel = b.report_status === "pending" ? "Pending" : b.report_status === "ready" ? "Ready to collect" : b.report_status === "delivered" ? "All delivered" : "—"}
+  {@const reportTone = b.report_status === "pending" ? "warning" : b.report_status === "delivered" ? "success" : "info"}
+  <StatusBadge tone={reportTone} label={reportLabel} help="Progress of test reports on this bill." />
+{/snippet}
 {#snippet byCell(b: BillSummary)}<span class="nowrap text-sm" use:tooltip={`Billed ${dateTime(b.created_at)}`}>{b.created_by_name ? nice(b.created_by_name) : "—"}</span>{/snippet}
 
 <PageHeader eyebrow="Front Desk" title={dues ? "Dues" : holdList ? "Hold list" : "Bills"}
@@ -390,6 +395,7 @@
                  { key: "total", label: "Total", cell: totalCell, align: "right", tip: "After discount." },
                  { key: "paid", label: "Paid", cell: paidCell, align: "right", optional: true, mobile: "hide", tip: "Payments taken, less any refunds." },
                  { key: "due", label: "Due", cell: dueCell, align: "right", tip: "Total less what's been paid: still to collect." },
+                 { key: "report", label: "Report status", cell: reportCell },
                  { key: "pay", label: "Payment", cell: payCell, mobile: "end" },
                  { key: "by", label: "Billed by", cell: byCell, optional: true, mobile: "hide" },
                ]} />

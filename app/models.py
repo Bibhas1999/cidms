@@ -359,6 +359,19 @@ class Invoice(Base):
     items: Mapped[list["InvoiceItem"]] = relationship(back_populates="invoice", order_by="InvoiceItem.position", lazy="selectin")
     payments: Mapped[list["Payment"]] = relationship(back_populates="invoice", order_by="Payment.received_at", lazy="selectin")
 
+    @property
+    def report_status(self) -> str:
+        live_items = [item for item in self.items if item.status != "cancelled"]
+        if not live_items:
+            return "none"
+        if any(item.status in ("billed", "scanned") for item in live_items):
+            return "pending"
+        if any(item.status == "reported" for item in live_items):
+            return "ready"
+        if all(item.status == "delivered" for item in live_items):
+            return "delivered"
+        return "pending"
+
 
 class InvoiceItem(Base):
     """One test on a bill, with its own progress: billed, scanned, reported, delivered (or cancelled)."""
