@@ -48,6 +48,7 @@
   const fullyPaid = $derived(!!bill && Number(bill.total) > 0 && due <= 0);
   const editable = $derived(live && bill?.status === "on_hold" && !fullyPaid);
   const pay = $derived(bill ? paymentState(bill) : null);
+  const canEditParties = $derived(session.can("billing.edit") || session.can("patients.manage") || session.can("billing.create"));
 
   let patientEditOpen = $state(false);
   let doctorEditOpen = $state(false);
@@ -334,7 +335,7 @@
         <div class="card-header"><h2 class="card-title" id="patient-title">Patient</h2>
           <div class="row" style="gap: 4px">
             {#if linkedPatient}<a class="btn btn-ghost btn-sm" href="/patients/{linkedPatient.id}">Open</a>{/if}
-            {#if live && session.can("billing.edit")}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Edit patient details" use:tooltip={"Edit patient details"} onclick={openPatientEdit}><Icon name="edit" size="sm" /></button>{/if}
+            {#if live && canEditParties}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Edit patient details" use:tooltip={"Edit patient details"} onclick={openPatientEdit}><Icon name="edit" size="sm" /></button>{/if}
           </div>
         </div>
         <div class="card-content">
@@ -349,7 +350,7 @@
       </section>
       <section class="card" aria-labelledby="referral-title">
         <div class="card-header"><h2 class="card-title" id="referral-title">Referral</h2>
-          {#if live && session.can("billing.edit")}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Edit referrer" use:tooltip={"Edit referrer"} onclick={openDoctorEdit}><Icon name="edit" size="sm" /></button>{/if}
+          {#if live && canEditParties}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Edit referrer" use:tooltip={"Edit referrer"} onclick={openDoctorEdit}><Icon name="edit" size="sm" /></button>{/if}
         </div>
         <div class="card-content">
           <dl class="dl" style="grid-template-columns: 1fr">

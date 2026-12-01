@@ -209,7 +209,15 @@ def test_bill_parties_are_updated_by_entity_id(centre):
     assert changed["referring_doctor_name"] == "Dr. N. Ray"
     assert owner.get(f"/api/patients/{second_patient['id']}").json()["name"] == "Mina Dey"
 
-    forbidden = front.put(f"/api/bills/{b['id']}/parties", json={"patient_id": first_patient["id"]})
+    receptionist_edit = front.put(f"/api/bills/{b['id']}/parties", json={
+        "patient_id": first_patient["id"], "referring_doctor_id": None,
+        "patient_name": "Mina Dey", "referring_doctor_name": "Dr. A. Sen",
+    })
+    assert receptionist_edit.status_code == 200, receptionist_edit.text
+    make_user(centre["tenant"], "tech1@alpha.in", ["technician"])
+    tech = browser("alpha.localhost")
+    tech.login("tech1@alpha.in")
+    forbidden = tech.put(f"/api/bills/{b['id']}/parties", json={"patient_id": first_patient["id"], "referring_doctor_id": None})
     assert forbidden.status_code == 403
     missing_doctor = owner.put(f"/api/bills/{b['id']}/parties", json={"patient_id": first_patient["id"],
                                                                         "referring_doctor_id": "00000000-0000-0000-0000-000000000001"})

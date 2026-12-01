@@ -232,7 +232,9 @@ def bill(invoice_id: uuid.UUID, db: Session = DB, current: CurrentUser = Depends
 
 @router.put("/bills/{invoice_id}/parties", response_model=BillOut)
 def update_bill_parties(invoice_id: uuid.UUID, data: BillPartiesIn, db: Session = DB,
-                        current: CurrentUser = Depends(require("billing.edit"))):
+                        current: CurrentUser = Depends(client_user)):
+    if not (current.can("billing.edit") or current.can("patients.manage") or current.can("billing.create")):
+        raise Forbidden("You don't have permission to edit patient or referral details on bills.")
     return BillingService(db, current).update_parties(invoice_id, data)
 
 
