@@ -200,14 +200,15 @@ def test_editing_a_bill_adds_and_removes_tests_with_a_reason(centre):
     assert money(swapped["total"]) == Decimal("950.00") and money(swapped["paid"]) == Decimal("300.00") and money(swapped["due"]) == Decimal("650.00")
     assert {i["test_name"]: i["status"] for i in swapped["items"]} == {"Chest X-ray PA": "billed", "CBC": "cancelled", "Lipid profile": "billed"}
 
-    # Once scanned, the X-ray can't be taken off.
+    # A held bill remains fully editable even when its old test had already been scanned.
     make_user(centre["tenant"], "tech2@alpha.in", ["technician"])
     tech = browser("alpha.localhost")
     tech.login("tech2@alpha.in")
     assert tech.post(f"/api/worklist/{xray['id']}/status", json={"status": "scanned"}).status_code == 204
     lipid = next(i for i in swapped["items"] if i["test_name"] == "Lipid profile")
     r = owner.put(url, json={"lines": [{"id": lipid["id"]}], "reason": "Remove x-ray"})
-    assert r.status_code == 422 and "scanned" in r.json()["message"]
+    assert r.status_code == 200
+    assert next(i for i in r.json()["items"] if i["id"] == xray["id"])["status"] == "cancelled"
 
 
 def test_bill_parties_are_updated_by_entity_id(centre):
@@ -273,7 +274,7 @@ def test_a_fully_paid_bill_must_be_held_before_it_can_be_changed(centre):
     url = f"/api/bills/{b['id']}"
     # Fully paid and not on hold: still protected from being changed.
     still_paid = owner.put(url, json={"lines": [{"test_id": t["Lipid profile"]}], "reason": "Change"})
-    assert still_paid.status_code == 409 and "fully paid" in still_paid.json()["message"]
+    assert still_paid.status_code == 409 and "on hold" in still_paid.json()["message"]
 
     held = owner.post(f"{url}/hold", json={"reason": "Change tests"})
     assert held.status_code == 200 and held.json()["status"] == "on_hold"

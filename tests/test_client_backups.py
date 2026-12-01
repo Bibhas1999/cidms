@@ -166,6 +166,8 @@ def test_the_schedule_runs_each_centre_at_its_own_time(centre):  # noqa: F811
     assert cb.enqueue_due() == 1
     assert cb.enqueue_due() == 0                                 # once per slot
     run_jobs()
+    assert owner.get("/api/backups").status_code == 401          # scheduled backup signs staff out
+    owner.login("owner@alpha.in")
     run = owner.get("/api/backups").json()["runs"][0]
     assert run["trigger"] == "scheduled" and run["status"] == "ok"
     with scoped_session(platform=True) as db:

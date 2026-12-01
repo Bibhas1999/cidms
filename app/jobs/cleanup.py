@@ -27,6 +27,7 @@ def cleanup(ctx: JobContext) -> dict:
             Job.status.in_(("done", "cancelled")) & (Job.finished_at < now - DONE_JOBS),
             (Job.status == "failed") & (Job.finished_at < now - FAILED_JOBS)))).rowcount,
         "notifications": purge_old(db),
+        "activity_logs": db.scalar(text("SELECT prune_old_activity_logs()")),
         "workers": db.execute(delete(JobWorker).where(JobWorker.last_seen_at < now - timedelta(days=1))).rowcount,
         # Uploads nobody finished, encryption keys from tabs closed long ago, and old rate-limit attempts.
         "uploads": db.execute(delete(Upload).where(Upload.updated_at < now - timedelta(days=1))).rowcount,

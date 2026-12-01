@@ -175,7 +175,7 @@ def daily_summary(db: Session, tenant_id: uuid.UUID, s: dict) -> list[uuid.UUID]
         parts.append(f"refunds {rupees(s['refunds'])}")
     if s.get("discounts"):
         parts.append(f"discounts {rupees(s['discounts'])}")
-    body = "; ".join(parts) + f". Outstanding dues: {rupees(s['outstanding_dues'])}."
+    body = "; ".join(parts) + f". Dues on today's bills: {rupees(s.get('day_dues', 0))}."
     return notify(db, tenant_id, kind="summary.daily", roles=OWNERS, title=f"Summary for {day:%a %d %b}", body=body,
                   link=f"/bills?date_from={day}&date_to={day}")
 

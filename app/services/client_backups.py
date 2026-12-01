@@ -331,6 +331,8 @@ def run_backup(tenant_id: uuid.UUID, backup_id: uuid.UUID | None, trigger: str =
             b = db.get(ClientBackup, backup_id)
             make_copy(db, tenant_id, b)
             prune(db, tenant_id)
+            if b.trigger == "scheduled":
+                db.execute(delete(UserSession).where(UserSession.tenant_id == tenant_id))
     except Exception as e:
         with scoped_session(tenant_id) as db, db.begin():
             b = db.get(ClientBackup, backup_id)

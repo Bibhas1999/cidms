@@ -20,13 +20,13 @@
   const MAX_ROWS = "20,000";
   const ALL_FORMATS: { id: Format; label: string; icon: string; about: string }[] = [
     { id: "pdf", label: "PDF", icon: "fileText",
-      about: `Printable A4 pages with the centre's name, page numbers and totals. Up to ${MAX_ROWS} rows; long lists are easier in Excel.` },
+      about: `Printable pages with totals. Up to ${MAX_ROWS} rows.` },
     { id: "xlsx", label: "Excel (.xlsx)", icon: "sheet",
-      about: `A spreadsheet with real numbers you can sort, filter and add up. Up to ${MAX_ROWS} rows; narrow the filters for more.` },
+      about: `Spreadsheet with sortable, filterable data. Up to ${MAX_ROWS} rows.` },
     { id: "csv", label: "CSV", icon: "fileText",
-      about: `Plain comma-separated text, for importing into other software. Up to ${MAX_ROWS} rows.` },
+      about: `Plain text for other apps. Up to ${MAX_ROWS} rows.` },
     { id: "docx", label: "Word (.docx)", icon: "fileText",
-      about: `A formatted document you can edit or add to a letter. Up to ${MAX_ROWS} rows.` },
+      about: `Editable Word document. Up to ${MAX_ROWS} rows.` },
   ];
   // CSV and Word are only offered for a bills-style list (not yet wired up for every report).
   const FORMATS = $derived(kind === "bills" ? ALL_FORMATS : ALL_FORMATS.filter((f) => f.id === "pdf" || f.id === "xlsx"));

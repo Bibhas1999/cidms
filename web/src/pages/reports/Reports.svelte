@@ -140,7 +140,7 @@
       <button class="btn btn-outline" type="button" disabled={!report || loading} onclick={() => window.print()}><Icon name="printer" /> Print</button>
       <ExportMenu path="/api/reports/{meta.name}" kind="report" {query} label="Download" disabled={!report || loading}
                   workbook={{ path: "/api/reports/workbook.xlsx", query: bookQuery,
-                              about: "One Excel file with a sheet for each report — Collection, Dues, Payments and the rest — for these dates. Dues always lists every bill still owing." }} />
+                              about: "One Excel workbook with a sheet for each report." }} />
     {/if}
   {/snippet}
 </PageHeader>

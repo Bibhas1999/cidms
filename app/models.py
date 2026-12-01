@@ -196,7 +196,7 @@ class PasswordReset(Base):
 
 
 class ActivityLog(Base):
-    """Who did what and when: sign-ins, sign-outs and every change. Never edited or removed by the app."""
+    """Who did what and when. Entries are immutable and retained for 30 days."""
     __tablename__ = "activity_log"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     tenant_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
@@ -359,24 +359,6 @@ class Invoice(Base):
     items: Mapped[list["InvoiceItem"]] = relationship(back_populates="invoice", order_by="InvoiceItem.position", lazy="selectin")
     payments: Mapped[list["Payment"]] = relationship(back_populates="invoice", order_by="Payment.received_at", lazy="selectin")
 
-    @property
-    def report_status(self) -> str:
-        live_items = [item for item in self.items if item.status != "cancelled"]
-        if not live_items:
-            return "none"
-        if any(item.status == "billed" and item.report is None for item in live_items):
-            return "pending"
-        if any(item.status == "scanned" and item.report is None for item in live_items):
-            return "test_done"
-        if any(item.report and item.report.status in ("draft", "final") for item in live_items):
-            return "report_not_ready"
-        if any(item.status == "reported" for item in live_items):
-            return "report_ready"
-        if all(item.status == "delivered" for item in live_items):
-            return "delivered"
-        return "pending"
-
-
 class InvoiceItem(Base):
     """One test on a bill, with its own progress: billed, scanned, reported, delivered (or cancelled)."""
     __tablename__ = "invoice_items"
@@ -399,7 +381,6 @@ class InvoiceItem(Base):
     legacy_report: Mapped[dict | None] = mapped_column(JSONB)  # the old app's typed report, until phase 4
 
     invoice: Mapped[Invoice] = relationship(back_populates="items")
-    report: Mapped["TestReport | None"] = relationship(back_populates="invoice_item", uselist=False, lazy="selectin")
 
 
 class Payment(Base):
@@ -458,7 +439,6 @@ class TestReport(Base):
     created_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow, onupdate=utcnow)
 
-    invoice_item: Mapped["InvoiceItem"] = relationship(back_populates="report")
 
 
 class Upload(Base):

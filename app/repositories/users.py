@@ -22,7 +22,8 @@ class UserRepository:
         tenant_filter = User.tenant_id.is_(None) if tenant_id is None else User.tenant_id == tenant_id
         return self.db.scalar(select(User).where(tenant_filter, User.id == user_id))
 
-    def page(self, tenant_id: uuid.UUID | None, search: str, active: bool | None, page: int, size: int) -> tuple[list[User], int]:
+    def page(self, tenant_id: uuid.UUID | None, search: str, active: bool | None, page: int, size: int,
+             role_id: uuid.UUID | None = None) -> tuple[list[User], int]:
         tenant_filter = User.tenant_id.is_(None) if tenant_id is None else User.tenant_id == tenant_id
         q = select(User).where(tenant_filter)
         if search:
@@ -31,6 +32,8 @@ class UserRepository:
                             User.mobile.like(like, escape="\\")))
         if active is not None:
             q = q.where(User.is_active.is_(active))
+        if role_id:
+            q = q.where(select(UserRole.user_id).where(UserRole.user_id == User.id, UserRole.role_id == role_id).exists())
         total = self.db.scalar(select(func.count()).select_from(q.subquery())) or 0
         rows = self.db.scalars(q.order_by(User.full_name).offset((page - 1) * size).limit(size)).all()
         return list(rows), total

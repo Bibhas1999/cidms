@@ -146,8 +146,9 @@
             {/if}
             <div class="stack-sm">
               <FileDrop variant="button" accept="image/png,image/jpeg,image/webp" disabled={uploading} onfiles={(files) => uploadLogo(files[0])}>
-                <span class="btn btn-outline" style="align-self: flex-start">
-                  <Icon name="download" size="sm" class="flip-v" /> {uploading ? "Uploading…" : saved.logo_file ? "Change logo" : "Upload logo"}
+                <span class="btn btn-ghost btn-icon" aria-label={saved.logo_file ? "Change logo" : "Upload logo"}
+                      title={uploading ? "Uploading logo…" : saved.logo_file ? "Change logo" : "Upload logo"}>
+                  <Icon name={uploading ? "refresh" : "edit"} size="sm" />
                 </span>
               </FileDrop>
               <span class="hint">Square, PNG, JPG or WebP, up to 2 MB. Used where space is small, and as the app icon.</span>
@@ -163,8 +164,9 @@
                 <InfoTip about="Logo with name and slogan" text="The wide version of your logo, with the centre's name and slogan in it. When set, it replaces the square logo and name at the top of the menu, on the sign-in page, on printed bills and on PDF downloads. A transparent PNG about 4 times wider than tall looks best." /></div>
               <div class="row" style="gap: 8px">
                 <FileDrop variant="button" accept="image/png,image/jpeg,image/webp" disabled={wmUploading} onfiles={(files) => uploadWordmark(files[0])}>
-                  <span class="btn btn-outline">
-                    <Icon name="download" size="sm" class="flip-v" /> {wmUploading ? "Uploading…" : saved.wordmark_file ? "Change" : "Upload"}
+                  <span class="btn btn-ghost btn-icon" aria-label={saved.wordmark_file ? "Change logo with name" : "Upload logo with name"}
+                        title={wmUploading ? "Uploading logo…" : saved.wordmark_file ? "Change logo" : "Upload logo"}>
+                    <Icon name={wmUploading ? "refresh" : "edit"} size="sm" />
                   </span>
                 </FileDrop>
                 {#if saved.wordmark_file}<button class="btn btn-ghost" type="button" disabled={wmUploading} onclick={removeWordmark}>Remove</button>{/if}

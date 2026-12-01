@@ -339,7 +339,7 @@ class BillSummaryOut(Out):
     patient_name: str
     patient_mobile: str
     referring_doctor_name: str
-    report_status: str
+    report_status: str = "pending"
     status: str
     total: Money
     paid: Money

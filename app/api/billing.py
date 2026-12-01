@@ -15,7 +15,7 @@ from app.core.idempotency import run_once
 from app.core.logging import client_ip
 from app.core.money import local_today
 from app.core.security import CurrentUser, require
-from app.models import Patient, ReferringDoctor, TenantSettings
+from app.models import Invoice, Patient, Payment, ReferringDoctor, TenantSettings
 from app.schemas import Page
 from app.schemas_billing import (
     BillIn,
@@ -56,6 +56,26 @@ from app.services.patients import PatientService
 
 router = APIRouter(prefix="/api", tags=["billing"])
 manage_catalogue = require("catalogue.manage")
+collect_payments = require("payments.collect")
+
+
+@router.get("/collection/today")
+def collection_today(db: Session = DB, current: CurrentUser = Depends(collect_payments)):
+    """Payments collected today against bills from earlier dates."""
+    day = local_today()
+    rows = db.execute(select(Payment, Invoice).join(Invoice, Invoice.id == Payment.invoice_id).where(
+        Payment.tenant_id == current.user.tenant_id, Payment.kind == "payment", Payment.received_on == day,
+        Invoice.bill_date < day, Invoice.status != "cancelled").order_by(Payment.received_at.desc())).all()
+    return {
+        "day": day,
+        "total": sum((payment.amount for payment, _ in rows), Decimal("0.00")),
+        "count": len(rows),
+        "items": [{"id": payment.id, "invoice_id": invoice.id, "invoice_no": invoice.invoice_no,
+                   "bill_date": invoice.bill_date, "patient_name": invoice.patient_name, "amount": payment.amount,
+                   "mode": payment.mode, "reference": payment.reference, "received_at": payment.received_at,
+                   "received_by_name": payment.received_by_name}
+                  for payment, invoice in rows],
+    }
 
 
 def base_url(request: Request) -> str:

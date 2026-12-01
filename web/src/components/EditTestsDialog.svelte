@@ -10,7 +10,7 @@
   import Field from "./Field.svelte";
   import Icon from "./Icon.svelte";
 
-  // Add more tests to a saved bill, or take off tests not started yet. The server prices new tests from the
+  // Edit a bill on hold. Payment history stays attached to the bill while its tests and prices are editable.
   // catalogue, keeps the old tests at the price they were billed at, and records the reason.
   let { open = $bindable(false), bill, onsaved }: { open?: boolean; bill: Bill; onsaved: (b: Bill) => void } = $props();
 
@@ -107,7 +107,7 @@
 </script>
 
 <Dialog bind:open title="Change tests on {bill.invoice_no}" icon="flask" tone="info" wide
-        description="Add or remove tests that haven't been started, change their prices or quantities, and give a reason for each change.">
+        description="Edit tests, prices, quantities and discount. Existing payment history is kept.">
   <div class="stack">
     <TestPicker {selected} {locked} ontoggle={toggle} onaddmany={addMany} />
     {#if errors.lines}<p class="field-error"><Icon name="alert" size="sm" />{errors.lines}</p>{/if}
@@ -122,12 +122,12 @@
               <div class="cell-sub">{r.line?.department_name ?? r.test?.department.name}{#if started} · already {r.line?.status}{/if}</div></td>
             <td class="num"><label class="sr-only" for="edit-price-{i}">Price for {r.line?.test_name ?? r.test?.name}</label>
               <input id="edit-price-{i}" class="input input-sm money" style="width: 110px; text-align: right" type="number" min="0" max="10000000" step="0.01" inputmode="decimal"
-                     bind:value={r.unitPrice} aria-invalid={!priceOk(r.unitPrice)} disabled={started} /></td>
+                     bind:value={r.unitPrice} aria-invalid={!priceOk(r.unitPrice)} /></td>
             <td class="num"><input class="input input-sm tabular" style="width: 70px; text-align: right" type="number" min="1" max="20"
-                                   aria-label="Quantity" bind:value={r.quantity} aria-invalid={!qtyOk(r.quantity)} disabled={started} /></td>
+                                   aria-label="Quantity" bind:value={r.quantity} aria-invalid={!qtyOk(r.quantity)} /></td>
             <td class="num money">{rupees(price(r) * r.quantity)}</td>
             <td class="num">
-              {#if !started}<button class="btn btn-ghost-destructive btn-icon btn-sm" aria-label="Take off {r.line?.test_name ?? r.test?.name}" use:tooltip={"Take this test off the bill"} onclick={() => rows.splice(i, 1)}><Icon name="x" size="sm" /></button>{/if}
+              <button class="btn btn-ghost-destructive btn-icon btn-sm" aria-label="Take off {r.line?.test_name ?? r.test?.name}" use:tooltip={"Take this test off the bill"} onclick={() => rows.splice(i, 1)}><Icon name="x" size="sm" /></button>
             </td>
           </tr>
         {/each}

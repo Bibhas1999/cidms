@@ -38,6 +38,7 @@
     { path: "/bills/:id", component: () => import("./pages/bills/BillDetail.svelte"), title: "Bill", ...CLIENT_ONLY },
     { path: "/bills/:id/print", component: () => import("./pages/bills/BillPrint.svelte"), title: "Print bill", bare: true, ...CLIENT_ONLY },
     { path: "/dues", component: () => import("./pages/bills/Bills.svelte"), title: "Dues", client: "payments.collect", platform: null },
+    { path: "/collection", component: () => import("./pages/Collection.svelte"), title: "Collection", client: "payments.collect", platform: null },
     { path: "/patients", component: () => import("./pages/patients/Patients.svelte"), title: "Patients", ...CLIENT_ONLY },
     { path: "/patients/:id", component: () => import("./pages/patients/PatientDetail.svelte"), title: "Patient", ...CLIENT_ONLY },
     ...(FEATURES.worklist ? [{ path: "/worklist", component: () => import("./pages/Worklist.svelte"), title: "Investigation Report", ...CLIENT_ONLY }] : []),

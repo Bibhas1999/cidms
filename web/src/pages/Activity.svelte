@@ -44,8 +44,8 @@
 
 {#snippet detailsCell(a: Activity)}<span class="cell-sub details">{summary(a.details)}</span>{/snippet}
 
-<PageHeader compact={embedded} eyebrow="Administration" title="Activity log" description="Every sign-in and change, with who did it, when and from where. Nothing here can be edited."
-            tip="Kept for audits. Entries can't be changed or deleted by anyone, including the owner." />
+<PageHeader compact={embedded} eyebrow="Administration" title="Activity log" description="Every sign-in and change, with who did it, when and from where."
+            tip="Entries can't be edited and are automatically removed after 30 days." />
 
 <section class="card" aria-label="Activity log">
   <FilterBar search={false} inlineKeys={["action"]}>

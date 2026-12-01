@@ -88,8 +88,8 @@ class StaffService:
         if tenant and tenant.plan and self.users.count_active(self.tenant_id) >= tenant.plan.max_users:
             raise Conflict(f"Your plan allows {tenant.plan.max_users} active staff. Deactivate someone or ask us to change your plan.")
 
-    def page(self, search: str, active: bool | None, page: int, size: int):
-        return self.users.page(self.tenant_id, search, active, page, size)
+    def page(self, search: str, active: bool | None, page: int, size: int, role_id: uuid.UUID | None = None):
+        return self.users.page(self.tenant_id, search, active, page, size, role_id)
 
     def create(self, data: StaffCreateIn) -> User:
         email = data.email.strip().lower()

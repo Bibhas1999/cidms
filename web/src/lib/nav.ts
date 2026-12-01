@@ -30,6 +30,7 @@ export const CLIENT_NAV: NavSection[] = [
       { href: "/bills/new", label: "New Bill", icon: "filePlus", permission: "billing.create" },
       { href: "/bills", label: "Bills", icon: "receipt" },
       { href: "/dues", label: "Dues", icon: "wallet", permission: "payments.collect" },
+      { href: "/collection", label: "Collection", icon: "wallet", permission: "payments.collect" },
       { href: "/patients", label: "Patients", icon: "users" },
     ],
   },

@@ -115,6 +115,13 @@
   let staffText = $state("");
 
   const set = (values: Record<string, string | null>) => setQuery({ ...values, page: null });
+  function listHref(onHold: boolean): string {
+    const params = new URLSearchParams(q.toString());
+    onHold ? params.set("status", "on_hold") : params.delete("status");
+    params.delete("page");
+    const query = params.toString();
+    return `/bills${query ? `?${query}` : ""}`;
+  }
   // The bill-total range, checked as soon as either box changes: no list can match "at least 5000, at most 500".
   const rangeProblem = $derived.by(() => {
     const lo = q.get("min_total"), hi = q.get("max_total");
@@ -147,6 +154,10 @@
     return [
       { label: "View bill", icon: "eye", href: `/bills/${b.id}` },
       { label: "Print", icon: "printer", href: `/bills/${b.id}/print`, newTab: true, hint: "Opens the printable bill in a new tab" },
+      ...(b.status === "confirmed" ? [{ label: "Put on hold", icon: "pause", onclick: async () => {
+        try { await post(`/api/bills/${b.id}/hold`, { reason: "Put on hold from bill list" }); notify("The bill was put on hold."); reload++; }
+        catch (e) { notifyError(e, { title: "Couldn't put the bill on hold" }); }
+      } }] : []),
       ...(live && Number(b.due) > 0 ? [{ label: "Collect due", icon: "wallet", href: `/bills/${b.id}?collect=1`, hint: `${rupees(b.due)} still to pay` }] : []),
       ...(live && b.status === "on_hold" && Number(b.due) > 0
         ? [{ label: "Change tests", icon: "edit", href: `/bills/${b.id}?edit=1` }] : []),
@@ -226,8 +237,8 @@
 <section class="card" aria-label={dues ? "Dues" : "Bills"}>
   {#if !dues}
     <nav class="tabs" aria-label="Bill lists">
-      <a class="tab" aria-current={!holdList ? "page" : undefined} href="/bills">Bills</a>
-      <a class="tab" aria-current={holdList ? "page" : undefined} href="/bills?status=on_hold">On hold<span class="badge badge-plain tab-count">{count(holdCount)}</span></a>
+      <a class="tab" aria-current={!holdList ? "page" : undefined} href={listHref(false)}>Bills</a>
+      <a class="tab" aria-current={holdList ? "page" : undefined} href={listHref(true)}>On hold<span class="badge badge-plain tab-count">{count(holdCount)}</span></a>
     </nav>
   {/if}
   <FilterBar placeholder="Patient name, mobile or bill number…" searchLabel="Search bills" {moreKeys} noun={dues ? "dues" : "bills"}

@@ -28,7 +28,8 @@
   const SIZE = $derived(Math.min(100, Number(router.query.get("size")) || 25));
   const page = $derived(Number(router.query.get("page") ?? 1) || 1);
   const search = $derived(router.query.get("search") ?? "");
-  const active = $derived(router.query.get("active") ?? "true");
+  const active = $derived(router.query.get("active") ?? "");
+  const roleId = $derived(router.query.get("role_id") ?? "");
 
   let data = $state<Page<Staff> | null>(null);
   let loadError = $state("");
@@ -38,7 +39,7 @@
 
   $effect(() => {
     const ctrl = new AbortController();
-    const query = { page, size: SIZE, search, active: active === "all" ? undefined : active };
+    const query = { page, size: SIZE, search, active: active || undefined, role_id: roleId || undefined };
     reload;
     loading = true;
     get<Page<Staff>>("/api/staff", query, ctrl.signal)
@@ -181,14 +182,19 @@
 </PageHeader>
 
 <section class="card" aria-label="Staff">
-  <FilterBar placeholder="Search by name, email or mobile…" searchLabel="Search staff" inlineKeys={["active"]}>
-    {#snippet inline()}
-      <label class="sr-only" for="active">Show</label>
-      <select id="active" class="select" value={active} onchange={(e) => setQuery({ active: e.currentTarget.value === "true" ? null : e.currentTarget.value, page: null })}>
-        <option value="true">Active people</option>
-        <option value="false">Deactivated</option>
-        <option value="all">Everyone</option>
-      </select>
+  <FilterBar placeholder="Search by name, email or mobile…" searchLabel="Search staff" moreKeys={["active", "role_id"]}
+              labels={{ active: "Status", role_id: "Role" }}>
+    {#snippet more()}
+      <label class="field"><span class="label">Status</span>
+        <select class="select" value={active} onchange={(e) => setQuery({ active: e.currentTarget.value || null, page: null })}>
+          <option value="">Everyone</option><option value="true">Active</option><option value="false">Deactivated</option>
+        </select>
+      </label>
+      <label class="field"><span class="label">Role</span>
+        <select class="select" value={roleId} onchange={(e) => setQuery({ role_id: e.currentTarget.value || null, page: null })}>
+          <option value="">All roles</option>{#each roles as role (role.id)}<option value={role.id}>{role.name}</option>{/each}
+        </select>
+      </label>
     {/snippet}
   </FilterBar>
   <DataTable label="Staff" rows={data?.items ?? []} {loading} error={loadError} onretry={() => reload++} page={data}

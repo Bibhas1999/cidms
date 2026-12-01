@@ -173,6 +173,20 @@ class BillingService:
                                         func.coalesce(func.sum(counted.c.paid), 0), func.coalesce(func.sum(counted.c.due), 0))).one()
         total_rows = self.db.scalar(select(func.count()).select_from(q.order_by(None).subquery())) or 0
         rows = self.db.scalars(q.offset((page - 1) * size).limit(size)).all()
+        if rows:
+            progress: dict[uuid.UUID, list[tuple[str, str | None]]] = {row.id: [] for row in rows}
+            result = self.db.execute(select(InvoiceItem.invoice_id, InvoiceItem.status, TestReport.status)
+                                     .outerjoin(TestReport, TestReport.invoice_item_id == InvoiceItem.id)
+                                     .where(InvoiceItem.invoice_id.in_(progress), InvoiceItem.status != CANCELLED)).all()
+            for invoice_id, item_status, report_status in result:
+                progress[invoice_id].append((item_status, report_status))
+            for row in rows:
+                items = progress[row.id]
+                row.report_status = ("none" if not items else "pending" if any(s == "billed" and not r for s, r in items)
+                                     else "test_done" if any(s == "scanned" and not r for s, r in items)
+                                     else "report_not_ready" if any(r in ("draft", "final") for _, r in items)
+                                     else "report_ready" if any(s == "reported" for s, _ in items)
+                                     else "delivered" if all(s == "delivered" for s, _ in items) else "pending")
         return list(rows), total_rows, {"billed": q2(totals[1]), "paid": q2(totals[2]), "due": q2(totals[3])}
 
     # ---------- helpers ----------
@@ -347,11 +361,9 @@ class BillingService:
         return invoice.total > 0 and invoice.due <= 0
 
     def update(self, invoice_id: uuid.UUID, data: BillUpdateIn) -> Invoice:
-        """Change a bill's tests or discount. Only while it's on hold, and never once it's fully paid."""
+        """Change a held bill's tests or discount. Payment records remain unchanged."""
         invoice = self.get(invoice_id, lock=True)
         self._not_cancelled(invoice)
-        if self._fully_paid(invoice):
-            raise Conflict("This bill is fully paid, so it can't be changed.")
         if invoice.status != "on_hold":
             raise Conflict("Put the bill on hold first, then change it.")
         before = {"total": str(invoice.total), "discount_type": invoice.discount_type,
@@ -373,8 +385,6 @@ class BillingService:
                     raise Invalid("A line on this bill has changed. Refresh the page and try again.", "lines")
                 price_changed = line.unit_price is not None and q2(line.unit_price) != item.unit_price
                 if item.quantity != line.quantity or price_changed:
-                    if item.status != "billed":
-                        raise Invalid(f"{item.test_name} is already {item.status}; its quantity or price can't change.", "lines")
                     item.quantity = line.quantity
                     if line.unit_price is not None:
                         item.unit_price = q2(line.unit_price)
@@ -385,8 +395,6 @@ class BillingService:
                 self._new_line(invoice, position, tests[line.test_id], line.quantity, line.unit_price)
         for item in invoice.items:
             if item.id in existing and item.id not in kept and item.status != CANCELLED:
-                if item.status != "billed":
-                    raise Invalid(f"{item.test_name} is already {item.status}, so it can't be taken off the bill.", "lines")
                 item.status = CANCELLED
                 item.status_changed_at = utcnow()
         doctor = self._doctor(data.referring_doctor_id, data.referring_doctor_name)
