@@ -8,7 +8,6 @@
   import FilterBar from "../components/FilterBar.svelte";
   import FormErrors from "../components/FormErrors.svelte";
   import Icon from "../components/Icon.svelte";
-  import IconButton from "../components/IconButton.svelte";
   import InfoTip from "../components/InfoTip.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import PhoneInput from "../components/PhoneInput.svelte";
@@ -76,12 +75,11 @@
     email: z.string(),
     mobile: phone(false),
     role_ids: z.array(z.string()).min(1, "Choose at least one role."),
-    temporary_password: z.string(),
     is_active: z.boolean(),
   });
-  const labels = { full_name: "Full name", email: "Email", mobile: "Mobile", role_ids: "Roles", temporary_password: "Temporary password", is_active: "Active" };
+  const labels = { full_name: "Full name", email: "Email", mobile: "Mobile", role_ids: "Roles", is_active: "Active" };
   const DEFAULT_TEMPORARY_PASSWORD = "supreme@123";
-  const blank = { full_name: "", email: "", mobile: "", role_ids: [] as string[], temporary_password: DEFAULT_TEMPORARY_PASSWORD, is_active: true };
+  const blank = { full_name: "", email: "", mobile: "", role_ids: [] as string[], is_active: true };
 
   const form = new Form({
     schema, initial: blank,
@@ -89,7 +87,6 @@
       if (editing) return;
       const e = email().safeParse(v.email);
       if (!e.success) add("email", e.error.issues[0].message);
-      if (v.temporary_password.trim() && v.temporary_password.trim().length < 10) add("temporary_password", "Use at least 10 characters.");
     },
     onSubmit: async (v) => {
       if (editing) {
@@ -97,7 +94,7 @@
         notify(`${v.full_name} updated.`);
       } else {
         const made = await post<{ temporary_password: string }>("/api/staff", { full_name: v.full_name, email: v.email.trim(), mobile: v.mobile,
-                                                                                role_ids: v.role_ids, temporary_password: v.temporary_password });
+                                                                                role_ids: v.role_ids });
         pwCopied = false;
         shownPassword = { password: made.temporary_password, name: v.full_name, reset: false };
       }
@@ -106,16 +103,16 @@
     },
   });
 
-  // The default one-time password works once; at first sign-in they must choose their own.
+  // New staff receive the default one-time password and change it at first sign-in.
   function openAdd() {
     editing = null;
-    form.reset({ ...blank, temporary_password: DEFAULT_TEMPORARY_PASSWORD });
+    form.reset(blank);
     dialogOpen = true;
   }
 
   function openEdit(s: Staff) {
     editing = s;
-    form.reset({ full_name: s.full_name, email: s.email, mobile: s.mobile, role_ids: s.roles.map((r) => r.id), temporary_password: "", is_active: s.is_active });
+    form.reset({ full_name: s.full_name, email: s.email, mobile: s.mobile, role_ids: s.roles.map((r) => r.id), is_active: s.is_active });
     dialogOpen = true;
   }
 
@@ -207,7 +204,7 @@
 </section>
 
 <Dialog bind:open={dialogOpen} title={editing ? `Edit ${editing.full_name}` : "Add a person"} icon={editing ? "edit" : "user"} tone="info"
-        description={editing ? "" : "They get a temporary password and choose their own the first time they sign in."}>
+        description={editing ? "" : `They sign in with ${DEFAULT_TEMPORARY_PASSWORD} and choose their own password at first sign-in.`}>
   <form id="staff-form" class="stack" onsubmit={submitting(form, "Couldn't save")} novalidate>
     <FormErrors {form} {labels} idPrefix="s_" />
     <Field id="s_full_name" label="Full name" required error={form.error("full_name")}>
@@ -239,18 +236,7 @@
       {/each}
       {#if form.error("role_ids")}<p class="field-error"><Icon name="alert" size="sm" />{form.error("role_ids")}</p>{/if}
     </fieldset>
-    {#if !editing}
-      <Field id="s_temporary_password" label="Temporary password" required error={form.error("temporary_password")}
-             tip="New staff start with supreme@123. It works once; at first sign-in they must choose their own password.">
-        {#snippet children({ invalid, describedby })}
-          <div class="row">
-            <input id="s_temporary_password" class="input mono" bind:value={form.values.temporary_password} {...form.field("temporary_password")}
-                   aria-invalid={invalid} aria-describedby={describedby} />
-            <IconButton icon="refresh" label="Restore default password" variant="outline" onclick={() => (form.values.temporary_password = DEFAULT_TEMPORARY_PASSWORD)} />
-          </div>
-        {/snippet}
-      </Field>
-    {:else}
+    {#if editing}
       <label class="check-row check-top">
         <input class="checkbox" type="checkbox" bind:checked={form.values.is_active} disabled={editing.id === session.me?.id} />
         <span><span class="font-semibold">Active</span> <span class="text-muted">· deactivating signs them out everywhere; their history stays.</span></span>

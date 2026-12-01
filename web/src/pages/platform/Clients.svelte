@@ -81,14 +81,13 @@
     plan_id: z.string(),
     owner_name: z.string().trim(),
     owner_email: z.string().trim(),
-    owner_temporary_password: z.string(),
   });
   const labels = { name: "Centre name", slug: "Address", kind: "Type", plan_id: "Plan", owner_name: "Owner's name",
-                   owner_email: "Owner's email", owner_temporary_password: "Temporary password" };
+                   owner_email: "Owner's email" };
   const DEFAULT_TEMPORARY_PASSWORD = "supreme@123";
   type Values = z.input<typeof schema>;
   const blank = (): Values => ({ name: "", slug: "", kind: "diagnostic", plan_id: plans[0]?.id ?? "", owner_name: "", owner_email: "",
-                                 owner_temporary_password: DEFAULT_TEMPORARY_PASSWORD });
+                                 });
 
   const form = new Form({
     schema, initial: blank(),
@@ -99,7 +98,6 @@
       if (v.owner_name.trim().length < 2) add("owner_name", "Enter the owner's name.");
       const e = email("Enter the owner's email.").safeParse(v.owner_email);
       if (!e.success) add("owner_email", e.error.issues[0].message);
-      if (!v.owner_temporary_password.trim()) add("owner_temporary_password", "Enter a temporary password.");
     },
     onSubmit: async (v) => {
       if (editing) {
@@ -108,7 +106,7 @@
       } else {
         const c = await post<Client>("/api/platform/clients", { ...v, plan_id: v.plan_id || null });
         pwCopied = false;
-        shownPassword = { password: v.owner_temporary_password, slug: c.slug, name: c.name };
+        shownPassword = { password: DEFAULT_TEMPORARY_PASSWORD, slug: c.slug, name: c.name };
       }
       dialogOpen = false;
       reload++;
@@ -191,7 +189,7 @@
 </section>
 
 <FormDialog bind:open={dialogOpen} title={editing ? `Edit ${editing.name}` : "Add a client"} icon={editing ? "edit" : "building"} tone="info" wide
-        description={editing ? "The address can't be changed: staff and printed QR codes use it." : "The owner gets a temporary password and chooses their own at first sign-in."}
+        description={editing ? "The address can't be changed: staff and printed QR codes use it." : `The owner signs in with ${DEFAULT_TEMPORARY_PASSWORD} and chooses their own password at first sign-in.`}
             submitLabel={editing ? "Save changes" : "Add client"} busy={form.submitting} busyLabel={editing ? "Saving…" : "Adding…"}
             onsubmit={submitting(form, "Couldn't save")}>
     <FormErrors {form} {labels} idPrefix="c_" />
@@ -230,11 +228,6 @@
         <Field id="c_owner_email" label="Owner's email" required error={form.error("owner_email")} tip="The owner signs in with this email. They can add the rest of their staff themselves.">
           {#snippet children({ invalid, describedby })}<input id="c_owner_email" class="input" type="email" autocomplete="off" bind:value={form.values.owner_email} {...form.field("owner_email")} aria-invalid={invalid} aria-describedby={describedby} />{/snippet}
         </Field>
-        <div class="full">
-          <Field id="c_owner_temporary_password" label="Temporary password" required error={form.error("owner_temporary_password")} hint="They choose their own at first sign-in.">
-            {#snippet children({ invalid, describedby })}<input id="c_owner_temporary_password" class="input mono" bind:value={form.values.owner_temporary_password} {...form.field("owner_temporary_password")} aria-invalid={invalid} aria-describedby={describedby} />{/snippet}
-          </Field>
-        </div>
       </div>
     {/if}
 </FormDialog>
