@@ -8,7 +8,7 @@
   import Field from "../../components/Field.svelte";
   import Icon from "../../components/Icon.svelte";
   import { ApiError, get, newRequestKey, post, put } from "../../lib/api";
-  import { BILL_STATUS, LINE_STATUS, PAYMENT_MODES, modeLabel, paymentState, type Bill, type Patient, type PaymentMode } from "../../lib/bill-types";
+  import { BILL_STATUS, LINE_STATUS, PAYMENT_MODES, modeLabel, paymentState, type Bill, type Doctor, type Patient, type PaymentMode } from "../../lib/bill-types";
   import { date, dateTime, rupees } from "../../lib/format";
   import { session } from "../../lib/session.svelte";
   import { notify, notifyError } from "../../lib/toast.svelte";
@@ -53,25 +53,34 @@
 
   let patientEditOpen = $state(false);
   let doctorEditOpen = $state(false);
-  let patientDetails = $state({ name: "", age: "", gender: "other", mobile: "", guardian: "", address: "" });
+  let patientDetails = $state({ name: "", ageYears: null as number | null, dateOfBirth: "", gender: "other", mobile: "", email: "", guardian: "", address: "" });
   let referringDoctor = $state({ name: "", qualification: "", phone: "" });
+  let referringDoctorActive = $state(true);
   let partyBusy = $state(false);
 
   function openPatientEdit() {
     if (!bill) return;
     patientDetails = {
-      name: bill.patient_name, age: bill.patient_age, gender: bill.patient_gender || "other",
-      mobile: bill.patient_mobile, guardian: bill.guardian_name, address: bill.patient_address,
+      name: linkedPatient?.name ?? bill.patient_name, ageYears: linkedPatient?.age_years ?? null,
+      dateOfBirth: linkedPatient?.date_of_birth ?? bill.patient_date_of_birth ?? "",
+      gender: linkedPatient?.gender ?? bill.patient_gender ?? "other", mobile: linkedPatient?.mobile ?? bill.patient_mobile,
+      email: linkedPatient?.email ?? bill.patient_email, guardian: linkedPatient?.guardian_name ?? bill.guardian_name,
+      address: linkedPatient?.address ?? bill.patient_address,
     };
     patientEditOpen = true;
   }
 
-  function openDoctorEdit() {
+  async function openDoctorEdit() {
+    if (!bill) return;
+    const doctor = bill.referring_doctor_id
+      ? await get<Doctor>(`/api/doctors/${bill.referring_doctor_id}`).catch(() => null)
+      : null;
     referringDoctor = {
-      name: bill?.referring_doctor_name ?? "",
-      qualification: bill?.referring_doctor_qualification ?? "",
-      phone: bill?.referring_doctor_phone ?? "",
+      name: doctor?.name ?? bill.referring_doctor_name,
+      qualification: doctor?.qualification ?? bill.referring_doctor_qualification,
+      phone: doctor?.phone ?? bill.referring_doctor_phone,
     };
+    referringDoctorActive = doctor?.is_active ?? true;
     doctorEditOpen = true;
   }
 
@@ -81,20 +90,23 @@
     try {
       bill = await put<Bill>(`/api/bills/${bill.id}/parties`, {
         patient_id: bill.patient_id,
-        referring_doctor_id: editing === "doctor" ? null : bill.referring_doctor_id,
+        referring_doctor_id: editing === "doctor"
+          ? (referringDoctor.name.trim() ? bill.referring_doctor_id : null)
+          : bill.referring_doctor_id,
         ...(editing === "patient" ? {
-          patient_name: patientDetails.name.trim(), patient_age: patientDetails.age.trim(),
+          patient_name: patientDetails.name.trim(), patient_age_years: patientDetails.ageYears,
+          patient_date_of_birth: patientDetails.dateOfBirth || null,
           patient_gender: patientDetails.gender, patient_mobile: patientDetails.mobile.trim(),
-          guardian_name: patientDetails.guardian.trim(), patient_address: patientDetails.address.trim(),
-          referring_doctor_name: bill.referring_doctor_name,
-          referring_doctor_qualification: bill.referring_doctor_qualification,
-          referring_doctor_phone: bill.referring_doctor_phone,
+          patient_email: patientDetails.email.trim(), guardian_name: patientDetails.guardian.trim(),
+          patient_address: patientDetails.address.trim(),
         } : {
           referring_doctor_name: referringDoctor.name.trim(),
           referring_doctor_qualification: referringDoctor.qualification.trim(),
           referring_doctor_phone: referringDoctor.phone.trim(),
+          referring_doctor_is_active: referringDoctorActive,
         }),
       });
+      if (editing === "patient") linkedPatient = await get<Patient>(`/api/patients/${bill.patient_id}`).catch(() => linkedPatient);
       patientEditOpen = doctorEditOpen = false;
       notify(editing === "patient" ? "Patient details updated on this bill." : "Referrer updated on this bill.");
     } catch (e) {
@@ -352,7 +364,9 @@
         <dl class="dl" style="grid-template-columns: 1fr">
           <div><dt>Name</dt><dd class="font-semibold">{bill.patient_name}</dd></div>
           <div><dt>Age and gender</dt><dd>{[bill.patient_age, bill.patient_gender].filter(Boolean).join(" · ") || "—"}</dd></div>
+          {#if bill.patient_date_of_birth}<div><dt>Date of birth</dt><dd>{date(bill.patient_date_of_birth)}</dd></div>{/if}
           <div><dt>Mobile</dt><dd class="tabular">{bill.patient_mobile || "—"}</dd></div>
+          {#if bill.patient_email}<div><dt>Email</dt><dd>{bill.patient_email}</dd></div>{/if}
           {#if bill.guardian_name}<div><dt>Guardian (C/O)</dt><dd>{bill.guardian_name}</dd></div>{/if}
           {#if bill.patient_address}<div><dt>Address</dt><dd>{bill.patient_address}</dd></div>{/if}
         </dl>
@@ -375,8 +389,8 @@
   <EditTestsDialog bind:open={editOpen} {bill} onsaved={(b) => (bill = b)} />
 
   <FormDialog bind:open={patientEditOpen} title="Edit patient details" icon="edit" tone="info" wide
-              description="These details apply to this bill; the patient's saved record is unchanged." submitLabel="Save patient" submitIcon="check"
-              busy={partyBusy} disabled={!patientDetails.name.trim() || !patientDetails.gender} onsubmit={() => saveParties("patient")}>
+              description="Saving updates both this bill and the linked patient record." submitLabel="Save patient" submitIcon="check"
+              busy={partyBusy} disabled={!patientDetails.name.trim() || !patientDetails.gender || (patientDetails.ageYears === null && !patientDetails.dateOfBirth)} onsubmit={() => saveParties("patient")}>
     <div class="form-grid two">
       <Field id="bill-patient-name" label="Full name" required>
         {#snippet children()}<input id="bill-patient-name" class="input" maxlength="200" bind:value={patientDetails.name} />{/snippet}
@@ -384,8 +398,16 @@
       <Field id="bill-patient-mobile" label="Mobile" optional>
         {#snippet children()}<input id="bill-patient-mobile" class="input tabular" type="tel" maxlength="20" bind:value={patientDetails.mobile} />{/snippet}
       </Field>
-      <Field id="bill-patient-age" label="Age" optional>
-        {#snippet children()}<input id="bill-patient-age" class="input" maxlength="20" bind:value={patientDetails.age} />{/snippet}
+      <Field id="bill-patient-email" label="Email" optional>
+        {#snippet children()}<input id="bill-patient-email" class="input" type="email" maxlength="200" bind:value={patientDetails.email} />{/snippet}
+      </Field>
+      <Field id="bill-patient-age" label="Age (years)" optional hint="Enter an age or date of birth.">
+        {#snippet children()}<input id="bill-patient-age" class="input tabular" type="number" min="0" max="130" step="1" bind:value={patientDetails.ageYears}
+          oninput={(e) => { if (e.currentTarget.value) patientDetails.dateOfBirth = ""; }} />{/snippet}
+      </Field>
+      <Field id="bill-patient-dob" label="Date of birth" optional>
+        {#snippet children()}<input id="bill-patient-dob" class="input" type="date" bind:value={patientDetails.dateOfBirth}
+          onchange={(e) => { if (e.currentTarget.value) patientDetails.ageYears = null; }} />{/snippet}
       </Field>
       <Field id="bill-patient-gender" label="Gender" required>
         {#snippet children()}<select id="bill-patient-gender" class="select" bind:value={patientDetails.gender}>
@@ -402,7 +424,7 @@
   </FormDialog>
 
   <FormDialog bind:open={doctorEditOpen} title="Edit referrer" icon="edit" tone="info"
-              description="These details apply to this bill. The doctor's catalogue record is unchanged. Leave the name blank for Self." submitLabel="Save referrer" submitIcon="check" wide
+              description="Saving updates this bill and the linked doctor directory record. Leave the name blank for Self." submitLabel="Save referrer" submitIcon="check" wide
               busy={partyBusy} onsubmit={() => saveParties("doctor")}>
     <div class="form-grid two">
       <Field id="bill-referrer-name" label="Doctor or hospital" optional>
@@ -413,6 +435,9 @@
       </Field>
       <Field id="bill-referrer-phone" label="Phone" optional>
         {#snippet children()}<input id="bill-referrer-phone" class="input tabular" type="tel" maxlength="20" bind:value={referringDoctor.phone} />{/snippet}
+      </Field>
+      <Field id="bill-referrer-active" label="Directory status">
+        {#snippet children()}<label class="check-row"><input id="bill-referrer-active" class="checkbox" type="checkbox" bind:checked={referringDoctorActive} /> Active in the doctor directory</label>{/snippet}
       </Field>
     </div>
   </FormDialog>

@@ -199,19 +199,25 @@ def test_bill_parties_are_updated_by_entity_id(centre):
 
     details = owner.put(f"/api/bills/{b['id']}/parties", json={
         "patient_id": second_patient["id"], "referring_doctor_id": None,
-        "patient_name": "Mina Sen", "patient_age": "32 Y", "patient_gender": "female",
-        "patient_mobile": "9888812345", "guardian_name": "Rita Sen", "patient_address": "Kolkata",
+        "patient_name": "Mina Sen", "patient_age_years": None, "patient_date_of_birth": "1994-02-01",
+        "patient_age": "32 Y", "patient_gender": "female", "patient_mobile": "9888812345",
+        "patient_email": "mina@example.com", "guardian_name": "Rita Sen", "patient_address": "Kolkata",
         "referring_doctor_name": "Dr. N. Ray", "referring_doctor_qualification": "MD, Medicine",
-        "referring_doctor_phone": "9888800000",
+        "referring_doctor_phone": "9888800000", "referring_doctor_is_active": True,
     })
     assert details.status_code == 200, details.text
     changed = details.json()
     assert (changed["patient_name"], changed["patient_age"], changed["patient_gender"]) == ("Mina Sen", "32 Y", "female")
     assert (changed["patient_mobile"], changed["guardian_name"], changed["patient_address"]) == ("+919888812345", "Rita Sen", "Kolkata")
+    assert changed["patient_email"] == "mina@example.com" and changed["patient_date_of_birth"] == "1994-02-01"
     assert changed["referring_doctor_name"] == "Dr. N. Ray"
     assert changed["referring_doctor_qualification"] == "MD, Medicine"
     assert changed["referring_doctor_phone"] == "+919888800000"
-    assert owner.get(f"/api/patients/{second_patient['id']}").json()["name"] == "Mina Dey"
+    actual_patient = owner.get(f"/api/patients/{second_patient['id']}").json()
+    assert (actual_patient["name"], actual_patient["date_of_birth"], actual_patient["email"]) == ("Mina Sen", "1994-02-01", "mina@example.com")
+    actual_doctor = owner.get(f"/api/doctors/{changed['referring_doctor_id']}").json()
+    assert (actual_doctor["name"], actual_doctor["qualification"], actual_doctor["phone"], actual_doctor["is_active"]) == (
+        "Dr. N. Ray", "MD, Medicine", "+919888800000", True)
     assert owner.get(f"/api/doctors/{doctor['id']}").json()["qualification"] == "MBBS"
 
     receptionist_edit = front.put(f"/api/bills/{b['id']}/parties", json={

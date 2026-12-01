@@ -34,8 +34,10 @@ export interface PaymentRow {
 
 export interface Bill extends BillSummary {
   patient_age: string;
+  patient_date_of_birth: string | null;
   patient_gender: string;
   patient_address: string;
+  patient_email: string;
   guardian_name: string;
   referring_doctor_id: string | null;
   referring_doctor_qualification: string;

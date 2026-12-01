@@ -268,13 +268,17 @@ class BillPartiesIn(BaseModel):
     referring_doctor_id: uuid.UUID | None = None
     patient_name: str | None = Field(default=None, min_length=2, max_length=200)
     patient_age: str | None = Field(default=None, max_length=20)
+    patient_age_years: int | None = Field(default=None, ge=0, le=130)
+    patient_date_of_birth: date | None = None
     patient_gender: Gender | None = None
     patient_mobile: str | None = Field(default=None, max_length=20)
+    patient_email: EmailStr | Literal[""] | None = None
     guardian_name: str | None = Field(default=None, max_length=200)
     patient_address: str | None = Field(default=None, max_length=1000)
     referring_doctor_name: str | None = Field(default=None, max_length=200)
     referring_doctor_qualification: str | None = Field(default=None, max_length=200)
     referring_doctor_phone: str | None = Field(default=None, max_length=20)
+    referring_doctor_is_active: bool | None = None
 
     _name = field_validator("patient_name")(_person)
     _age = field_validator("patient_age")(_strip)
@@ -283,6 +287,7 @@ class BillPartiesIn(BaseModel):
     _referrer = field_validator("referring_doctor_name")(_referrer)
     _qualification = field_validator("referring_doctor_qualification")(_strip)
     _referrer_phone = field_validator("referring_doctor_phone")(_mobile)
+
 
 
 class ReasonIn(BaseModel):
@@ -352,8 +357,10 @@ class BillPage(Page[BillSummaryOut]):
 
 class BillOut(BillSummaryOut):
     patient_age: str
+    patient_date_of_birth: date | None
     patient_gender: str
     patient_address: str
+    patient_email: str
     guardian_name: str
     referring_doctor_id: uuid.UUID | None
     referring_doctor_qualification: str

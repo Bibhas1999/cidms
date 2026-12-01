@@ -23,7 +23,7 @@ from app.core.security import CurrentUser
 from app.models import Counter, Invoice, InvoiceItem, LabTest, Patient, Payment, ReferringDoctor, Tenant, TenantSettings, utcnow
 from app.repositories.common import contains
 from app.repositories.counters import next_number
-from app.schemas_billing import BillIn, BillLineIn, BillPartiesIn, BillUpdateIn, PaymentIn, RefundIn
+from app.schemas_billing import BillIn, BillLineIn, BillPartiesIn, BillUpdateIn, DoctorIn, PatientIn, PaymentIn, RefundIn
 from app.services import events
 from app.services.audit import AuditService
 from app.services.catalogue import CatalogueService
@@ -295,7 +295,8 @@ class BillingService:
         invoice = Invoice(
             tenant_id=self.tenant_id, invoice_no=f"{settings.invoice_prefix}/{fy}/{number:06d}", bill_date=today,
             patient_id=patient.id, patient_name=patient.name, patient_age=age_text(patient, today), patient_gender=patient.gender,
-            patient_mobile=patient.mobile, patient_address=patient.address, guardian_name=patient.guardian_name,
+            patient_date_of_birth=patient.date_of_birth, patient_mobile=patient.mobile, patient_email=patient.email,
+            patient_address=patient.address, guardian_name=patient.guardian_name,
             referring_doctor_id=doctor.id if doctor else None, referring_doctor_name=doctor.name if doctor else "",
             referring_doctor_qualification=doctor.qualification if doctor else "",
             referring_doctor_phone=doctor.phone if doctor else "",
@@ -402,45 +403,81 @@ class BillingService:
     def update_parties(self, invoice_id: uuid.UUID, data: BillPartiesIn) -> Invoice:
         invoice = self.get(invoice_id, lock=True)
         self._not_cancelled(invoice)
-        patient = PatientService(self.db, self.current).get(data.patient_id)
+        patients = PatientService(self.db, self.current)
+        patient = patients.get(data.patient_id)
+        fields = data.model_fields_set
+        patient_fields = {"patient_name", "patient_age", "patient_age_years", "patient_date_of_birth", "patient_gender",
+                          "patient_mobile", "patient_email", "guardian_name", "patient_address"}
+        patient_changed = bool(fields & patient_fields)
+        new_patient = patient.id != invoice.patient_id
+        if patient_changed:
+            patient = patients.update(patient.id, PatientIn(
+                name=data.patient_name if data.patient_name is not None else patient.name,
+                guardian_name=data.guardian_name if data.guardian_name is not None else patient.guardian_name,
+                age_years=data.patient_age_years if "patient_age_years" in fields else patient.age_years,
+                date_of_birth=data.patient_date_of_birth if "patient_date_of_birth" in fields else patient.date_of_birth,
+                gender=data.patient_gender if data.patient_gender is not None else patient.gender,
+                mobile=data.patient_mobile if data.patient_mobile is not None else patient.mobile,
+                email=(data.patient_email or "") if "patient_email" in fields else patient.email,
+                address=data.patient_address if data.patient_address is not None else patient.address,
+            ))
+
+        requested_doctor_id = data.referring_doctor_id if "referring_doctor_id" in fields else invoice.referring_doctor_id
+        doctor_fields = {"referring_doctor_name", "referring_doctor_qualification", "referring_doctor_phone", "referring_doctor_is_active"}
+        referrer_changed = requested_doctor_id != invoice.referring_doctor_id or bool(fields & doctor_fields)
         doctor = None
-        if data.referring_doctor_id:
-            doctor = self.db.scalar(select(ReferringDoctor).where(ReferringDoctor.tenant_id == self.tenant_id,
-                                                                  ReferringDoctor.id == data.referring_doctor_id))
-            if doctor is None:
-                raise Invalid("Choose a doctor from the list.", "referring_doctor_id")
+        if referrer_changed:
+            if requested_doctor_id:
+                doctor = self.db.scalar(select(ReferringDoctor).where(ReferringDoctor.tenant_id == self.tenant_id,
+                                                                      ReferringDoctor.id == requested_doctor_id))
+                if doctor is None:
+                    raise Invalid("Choose a doctor from this centre's directory.", "referring_doctor_id")
+            elif "referring_doctor_name" in fields:
+                doctor = CatalogueService(self.db, self.current).doctor_by_name_or_new(data.referring_doctor_name or "")
+
+            if doctor and fields & doctor_fields:
+                doctor = CatalogueService(self.db, self.current).save_doctor(DoctorIn(
+                    name=data.referring_doctor_name if data.referring_doctor_name else doctor.name,
+                    qualification=data.referring_doctor_qualification if data.referring_doctor_qualification is not None else doctor.qualification,
+                    phone=data.referring_doctor_phone if data.referring_doctor_phone is not None else doctor.phone,
+                    is_active=data.referring_doctor_is_active if data.referring_doctor_is_active is not None else doctor.is_active,
+                ), doctor.id)
 
         before = {
             "patient_id": str(invoice.patient_id), "patient_name": invoice.patient_name,
-            "patient_age": invoice.patient_age, "patient_gender": invoice.patient_gender,
-            "patient_mobile": invoice.patient_mobile, "guardian_name": invoice.guardian_name,
+            "patient_age": invoice.patient_age, "patient_date_of_birth": str(invoice.patient_date_of_birth or ""),
+            "patient_gender": invoice.patient_gender, "patient_mobile": invoice.patient_mobile,
+            "patient_email": invoice.patient_email, "guardian_name": invoice.guardian_name,
             "patient_address": invoice.patient_address,
             "referring_doctor_id": str(invoice.referring_doctor_id or ""),
             "referring_doctor_name": invoice.referring_doctor_name,
             "referring_doctor_qualification": invoice.referring_doctor_qualification,
             "referring_doctor_phone": invoice.referring_doctor_phone,
         }
-        new_patient = patient.id != invoice.patient_id
         invoice.patient_id = patient.id
-        invoice.patient_name = data.patient_name if data.patient_name is not None else patient.name if new_patient else invoice.patient_name
-        invoice.patient_age = data.patient_age if data.patient_age is not None else age_text(patient, invoice.bill_date) if new_patient else invoice.patient_age
-        invoice.patient_gender = data.patient_gender if data.patient_gender is not None else patient.gender if new_patient else invoice.patient_gender
-        invoice.patient_mobile = data.patient_mobile if data.patient_mobile is not None else patient.mobile if new_patient else invoice.patient_mobile
-        invoice.patient_address = data.patient_address if data.patient_address is not None else patient.address if new_patient else invoice.patient_address
-        invoice.guardian_name = data.guardian_name if data.guardian_name is not None else patient.guardian_name if new_patient else invoice.guardian_name
-        invoice.referring_doctor_id = doctor.id if doctor else None
-        invoice.referring_doctor_name = doctor.name if doctor else data.referring_doctor_name or ""
-        invoice.referring_doctor_qualification = (data.referring_doctor_qualification if data.referring_doctor_qualification is not None
-                                                  else doctor.qualification if doctor else "")
-        invoice.referring_doctor_phone = (data.referring_doctor_phone if data.referring_doctor_phone is not None
-                                          else doctor.phone if doctor else "")
+        if patient_changed or new_patient:
+            invoice.patient_name = patient.name
+            invoice.patient_age = data.patient_age if data.patient_age is not None else age_text(patient, invoice.bill_date)
+            invoice.patient_date_of_birth = patient.date_of_birth
+            invoice.patient_gender = patient.gender
+            invoice.patient_mobile = patient.mobile
+            invoice.patient_email = patient.email
+            invoice.patient_address = patient.address
+            invoice.guardian_name = patient.guardian_name
+        if referrer_changed:
+            invoice.referring_doctor_id = doctor.id if doctor else None
+            invoice.referring_doctor_name = doctor.name if doctor else ""
+            invoice.referring_doctor_qualification = doctor.qualification if doctor else ""
+            invoice.referring_doctor_phone = doctor.phone if doctor else ""
         self.db.flush()
         self.audit.record(self.tenant_id, self.current.id, "bill.parties_updated", "invoice", invoice.id,
                           {"before": before, "patient_id": str(patient.id),
                            "patient_name": invoice.patient_name, "patient_age": invoice.patient_age,
+                           "patient_date_of_birth": str(invoice.patient_date_of_birth or ""),
                            "patient_gender": invoice.patient_gender, "patient_mobile": invoice.patient_mobile,
-                           "guardian_name": invoice.guardian_name, "patient_address": invoice.patient_address,
-                           "referring_doctor_id": str(doctor.id if doctor else ""),
+                           "patient_email": invoice.patient_email, "guardian_name": invoice.guardian_name,
+                           "patient_address": invoice.patient_address,
+                           "referring_doctor_id": str(invoice.referring_doctor_id or ""),
                            "referring_doctor_name": invoice.referring_doctor_name,
                            "referring_doctor_qualification": invoice.referring_doctor_qualification,
                            "referring_doctor_phone": invoice.referring_doctor_phone})

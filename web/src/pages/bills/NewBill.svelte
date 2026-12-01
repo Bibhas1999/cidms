@@ -311,6 +311,7 @@
       const record = await saveOfflineBill(requestKey, body, {
         legacy_no: null, patient_id: p?.id ?? "", patient_name: (p?.name ?? newPatient?.name ?? "").replace(/\s+/g, " ").trim(),
         patient_mobile: p?.mobile ?? newPatient?.mobile ?? "", patient_age: `${p?.age_years ?? newPatient?.age_years ?? ""} Y`,
+        patient_date_of_birth: p?.date_of_birth ?? null, patient_email: p?.email ?? "",
         patient_gender: p?.gender ?? newPatient?.gender ?? "other", patient_address: p?.address ?? newPatient?.address ?? "",
         guardian_name: p?.guardian_name ?? newPatient?.guardian_name ?? "",
         referring_doctor_id: doctor && doctor.name === doctorText ? doctor.id : null, referring_doctor_name: doctorText.trim(),
