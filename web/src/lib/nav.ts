@@ -1,5 +1,5 @@
-// The sidebar: grouped sections as in the Sandhata Registry. Settings (staff, centre, activity log, your
-// profile) are in the profile menu, not here. An item shows when its page exists (see
+// The sidebar: grouped sections as in the Sandhata Registry. Personal and centre settings remain in the
+// profile menu; staff and role administration have direct links here. An item shows when its page exists (see
 // App.svelte's routes) and the person holds its permission.
 
 import { FEATURES } from "./features";
@@ -58,11 +58,19 @@ export const CLIENT_NAV: NavSection[] = [
       { href: "/doctors", label: "Doctors & Hospitals", icon: "stethoscope" },
     ],
   },
+  {
+    heading: "Administration",
+    items: [
+      { href: "/settings/staff", label: "Staff", icon: "users", permission: "staff.manage" },
+      { href: "/settings/roles", label: "Roles & permissions", icon: "shield", permission: "roles.manage" },
+    ],
+  },
   ...(import.meta.env.DEV ? [{ heading: "Monitoring", items: [{ href: "/dev/monitor", label: "Dev Monitor", icon: "activity" }] }] : []),
 ];
 
 export const PLATFORM_NAV: NavSection[] = [
   { heading: "Overview", items: [{ href: "/", label: "Dashboard", icon: "dashboard" }] },
   { heading: "Clients", items: [{ href: "/clients", label: "Clients", icon: "building", permission: "platform.clients.view" }] },
+  { heading: "Administration", items: [{ href: "/settings/staff", label: "Staff", icon: "users", permission: "platform.staff.manage" }] },
   ...(import.meta.env.DEV ? [{ heading: "Monitoring", items: [{ href: "/dev/monitor", label: "Dev Monitor", icon: "activity" }] }] : []),
 ];

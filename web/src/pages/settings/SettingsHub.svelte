@@ -13,6 +13,7 @@
   import Centre from "./Centre.svelte";
   import NotificationSettings from "./NotificationSettings.svelte";
   import Profile from "./Profile.svelte";
+  import Roles from "./Roles.svelte";
 
   // Every setting in one place, opened from the profile menu: your own account first, then the centre's
   // (for people allowed to change it). /settings/<section>; the old /staff and /activity addresses land here too.
@@ -33,6 +34,8 @@
       show: () => !session.isPlatform && (session.can("settings.manage") || session.can("billing.discount_limit.manage")) },
     { id: "staff", label: session.isPlatform ? "Platform staff" : "Staff and roles", icon: "shield", group: session.isPlatform ? "Platform" : "Centre", component: Staff,
       show: () => session.can(session.isPlatform ? "platform.staff.manage" : "staff.manage") },
+    { id: "roles", label: "Roles & permissions", icon: "shield", group: "Centre", component: Roles,
+      show: () => !session.isPlatform && session.can("roles.manage") },
     { id: "activity", label: "Activity log", icon: "activity", group: session.isPlatform ? "Platform" : "Centre", component: Activity,
       show: () => session.can(session.isPlatform ? "platform.activity.view" : "activity.view") },
     { id: "backups", label: "Backups", icon: "download", group: "Platform", component: Backups,
