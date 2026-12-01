@@ -120,7 +120,7 @@ export interface BillSummary {
   patient_name: string;
   patient_mobile: string;
   referring_doctor_name: string;
-  report_status: "pending" | "ready" | "delivered" | "none";
+  report_status: "pending" | "test_done" | "report_not_ready" | "report_ready" | "delivered" | "none";
   status: "confirmed" | "on_hold" | "cancelled";
   total: string;
   paid: string;

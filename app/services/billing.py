@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
 from app.core.money import ZERO, financial_year, local_date, local_today, q2, rupees
 from app.core.security import CurrentUser
-from app.models import Counter, Invoice, InvoiceItem, LabTest, Patient, Payment, ReferringDoctor, Tenant, TenantSettings, utcnow
+from app.models import Counter, Invoice, InvoiceItem, LabTest, Patient, Payment, ReferringDoctor, Tenant, TenantSettings, TestReport, utcnow
 from app.repositories.common import contains
 from app.repositories.counters import next_number
 from app.schemas_billing import BillIn, BillLineIn, BillPartiesIn, BillUpdateIn, DoctorIn, PatientIn, PaymentIn, RefundIn
@@ -68,7 +68,7 @@ class BillFilters:
     min_total: Decimal | None = None
     max_total: Decimal | None = None
     discount: str = ""                   # yes | no
-    report: str = ""                     # pending (a test not ready yet) | ready (one to hand over) | delivered (all handed over)
+    report: str = ""                     # pending | test_done | report_not_ready | report_ready | delivered
     oldest_first: bool = False
 
 
@@ -150,8 +150,16 @@ class BillingService:
             def lines(*where):
                 return select(InvoiceItem.id).where(InvoiceItem.invoice_id == Invoice.id, InvoiceItem.status != CANCELLED, *where).exists()
             if f.report == "pending":
-                q = q.where(lines(InvoiceItem.status.in_(("billed", "scanned"))))
-            elif f.report == "ready":
+                no_report = ~select(TestReport.id).where(TestReport.invoice_item_id == InvoiceItem.id).exists()
+                q = q.where(lines(InvoiceItem.status == "billed", no_report))
+            elif f.report == "test_done":
+                no_report = ~select(TestReport.id).where(TestReport.invoice_item_id == InvoiceItem.id).exists()
+                q = q.where(lines(InvoiceItem.status == "scanned", no_report))
+            elif f.report == "report_not_ready":
+                has_draft = select(TestReport.id).where(TestReport.invoice_item_id == InvoiceItem.id,
+                                                       TestReport.status.in_(("draft", "final"))).exists()
+                q = q.where(lines(has_draft))
+            elif f.report in ("report_ready", "ready"):  # ready was the earlier query-string value
                 q = q.where(lines(InvoiceItem.status == "reported"))
             elif f.report == "delivered":
                 q = q.where(lines(), ~lines(InvoiceItem.status != "delivered"))

@@ -188,8 +188,8 @@
 {#snippet dueCell(b: BillSummary)}<span class="money" class:money-due={Number(b.due) > 0}>{rupees(b.due)}</span>{/snippet}
 {#snippet payCell(b: BillSummary)}<StatusBadge bill={b} />{/snippet}
 {#snippet reportCell(b: BillSummary)}
-  {@const reportLabel = b.report_status === "pending" ? "Pending" : b.report_status === "ready" ? "Ready to collect" : b.report_status === "delivered" ? "All delivered" : "—"}
-  {@const reportTone = b.report_status === "pending" ? "warning" : b.report_status === "delivered" ? "success" : "info"}
+  {@const reportLabel = b.report_status === "pending" ? "Pending" : b.report_status === "test_done" ? "Test done" : b.report_status === "report_not_ready" ? "Report not ready" : b.report_status === "report_ready" ? "Report ready" : b.report_status === "delivered" ? "Delivered" : "—"}
+  {@const reportTone = b.report_status === "report_not_ready" ? "warning" : b.report_status === "delivered" ? "success" : b.report_status === "test_done" ? "navy" : "info"}
   <StatusBadge tone={reportTone} label={reportLabel} help="Progress of test reports on this bill." />
 {/snippet}
 {#snippet byCell(b: BillSummary)}<span class="nowrap text-sm" use:tooltip={`Billed ${dateTime(b.created_at)}`}>{b.created_by_name ? nice(b.created_by_name) : "—"}</span>{/snippet}
@@ -306,9 +306,9 @@
         </div>
       {/if}
       <div class="field">
-        <div class="label-row"><label class="label" for="f-report">Reports</label><InfoTip about="Reports" text="Pending: a test's report isn't ready yet. Ready: a report is waiting to be handed over. Delivered: every report on the bill has been given to the patient." /></div>
+        <div class="label-row"><label class="label" for="f-report">Report status</label><InfoTip about="Report status" text="Pending: the test hasn't been done. Test done: testing is marked complete, but no report has been started. Report not ready: a draft or final report still needs a doctor's signature. Report ready: signed report is waiting to be handed over. Delivered: every report on the bill has been given to the patient." /></div>
         <select id="f-report" class="select" value={q.get("report") ?? ""} onchange={(e) => set({ report: e.currentTarget.value })}>
-          <option value="">Any</option><option value="pending">Pending</option><option value="ready">Ready to collect</option><option value="delivered">All delivered</option>
+          <option value="">Any</option><option value="pending">Pending</option><option value="test_done">Test done</option><option value="report_not_ready">Report not ready</option><option value="report_ready">Report ready</option><option value="delivered">Delivered</option>
         </select>
       </div>
       <div class="field">

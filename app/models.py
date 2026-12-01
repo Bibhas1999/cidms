@@ -364,10 +364,14 @@ class Invoice(Base):
         live_items = [item for item in self.items if item.status != "cancelled"]
         if not live_items:
             return "none"
-        if any(item.status in ("billed", "scanned") for item in live_items):
+        if any(item.status == "billed" and item.report is None for item in live_items):
             return "pending"
+        if any(item.status == "scanned" and item.report is None for item in live_items):
+            return "test_done"
+        if any(item.report and item.report.status in ("draft", "final") for item in live_items):
+            return "report_not_ready"
         if any(item.status == "reported" for item in live_items):
-            return "ready"
+            return "report_ready"
         if all(item.status == "delivered" for item in live_items):
             return "delivered"
         return "pending"
@@ -395,6 +399,7 @@ class InvoiceItem(Base):
     legacy_report: Mapped[dict | None] = mapped_column(JSONB)  # the old app's typed report, until phase 4
 
     invoice: Mapped[Invoice] = relationship(back_populates="items")
+    report: Mapped["TestReport | None"] = relationship(back_populates="invoice_item", uselist=False, lazy="selectin")
 
 
 class Payment(Base):
@@ -452,6 +457,8 @@ class TestReport(Base):
     version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(Timestamp, default=utcnow, onupdate=utcnow)
+
+    invoice_item: Mapped["InvoiceItem"] = relationship(back_populates="report")
 
 
 class Upload(Base):

@@ -163,8 +163,16 @@ def signed_report(c) -> dict:
 
 def test_a_report_is_written_finalised_signed_and_amended_with_every_version_kept(centre):
     doc, item = centre["doc"], centre["item_id"]
+    bill_url = "/api/bills"
+    assert doc.get(bill_url).json()["items"][0]["report_status"] == "pending"
+    assert doc.get(bill_url, params={"report": "pending"}).json()["total"] == 1
+    assert centre["tech"].post(f"/api/worklist/{item}/status", json={"status": "scanned"}).status_code == 204
+    assert doc.get(bill_url).json()["items"][0]["report_status"] == "test_done"
+    assert doc.get(bill_url, params={"report": "test_done"}).json()["total"] == 1
     w = doc.post(url(item), json={}).json()
     assert w["report"]["status"] == "draft" and w["report"]["version"] == 1 and w["report"]["title"] == "Chest X-ray PA"
+    assert doc.get(bill_url).json()["items"][0]["report_status"] == "report_not_ready"
+    assert doc.get(bill_url, params={"report": "report_not_ready"}).json()["total"] == 1
     saved = doc.put(url(item), json={"version": 1, "title": "Chest PA", "technique": "Digital radiograph",
                                       "findings": "<p>Both <b>lung</b> fields are clear.</p>", "impression": "<p>No abnormality.</p>"}).json()
     assert saved["report"]["version"] == 2 and saved["report"]["findings"] == "<p>Both <b>lung</b> fields are clear.</p>"
@@ -181,12 +189,15 @@ def test_a_report_is_written_finalised_signed_and_amended_with_every_version_kep
     signed = doc.post(url(item, "sign"), json={"version": 3}).json()
     assert signed["report"]["status"] == "signed" and signed["report"]["signer_name"] == "Dr. A. Sen"
     assert signed["item"]["status"] == "reported"
+    assert doc.get(bill_url).json()["items"][0]["report_status"] == "report_ready"
     # A signed report isn't edited; it is amended, with a reason.
     assert doc.put(url(item), json={"version": 4, "findings": "<p>x</p>"}).status_code == 409
     assert doc.post(url(item, "amend"), json={"version": 4, "findings": "<p>x</p>", "reason": ""}).status_code == 422
     amended = doc.post(url(item, "amend"), json={"version": 4, "title": "Chest PA", "findings": "<p>Small left effusion.</p>",
                                                   "impression": "<p>Left pleural effusion.</p>", "reason": "Effusion missed"}).json()
     assert amended["report"]["status"] == "amended" and amended["report"]["amendments"] == 1
+    assert centre["owner"].post(f"/api/bills/{centre['bill']['id']}/tests/status", json={"status": "delivered"}).status_code == 204
+    assert doc.get(bill_url).json()["items"][0]["report_status"] == "delivered"
     assert [v["action"] for v in amended["versions"]] == ["amended", "signed", "finalised", "saved", "created"]
     first = doc.get(url(item, "versions/2")).json()
     assert first["findings"] == "<p>Both <b>lung</b> fields are clear.</p>"

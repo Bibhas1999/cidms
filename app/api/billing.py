@@ -195,7 +195,7 @@ def bill_filters(search: str = Query("", max_length=100), date_from: date | None
                  department_id: uuid.UUID | None = None, test_id: uuid.UUID | None = None, created_by: uuid.UUID | None = None,
                  min_total: Decimal | None = Query(None, ge=0), max_total: Decimal | None = Query(None, ge=0),
                  discount: str = Query("", pattern="^(|yes|no)$"),
-                 report: str = Query("", pattern="^(|pending|ready|delivered)$"),
+                 report: str = Query("", pattern="^(|pending|test_done|report_not_ready|report_ready|ready|delivered)$"),
                  sort: str = Query("newest", pattern="^(newest|oldest)$")) -> BillFilters:
     """The bills list's filters from the query string (also used by exports, so they match what's on screen)."""
     return BillFilters(search=search, date_from=date_from, date_to=date_to, status=status_,
