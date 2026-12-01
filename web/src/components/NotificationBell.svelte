@@ -6,7 +6,7 @@
   import IconButton from "./IconButton.svelte";
 
   // The bell in the top bar: the unread count, and a list of the latest notifications. On phones the list opens
-  // as a sheet from the bottom of the screen. Starts the live stream when it's shown (only for signed-in people).
+  // as a centered popup. Starts the live stream when it's shown (only for signed-in people).
   let open = $state(false);
   let button = $state<HTMLButtonElement>();
   let panel = $state<HTMLElement>();
