@@ -325,6 +325,8 @@ class Invoice(Base):
     guardian_name: Mapped[str] = mapped_column(String(200), default="")
     referring_doctor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("referring_doctors.id"))
     referring_doctor_name: Mapped[str] = mapped_column(String(200), default="")
+    referring_doctor_qualification: Mapped[str] = mapped_column(String(200), default="")
+    referring_doctor_phone: Mapped[str] = mapped_column(String(20), default="")
     status: Mapped[str] = mapped_column(String(12), default="confirmed")  # confirmed | on_hold | cancelled
     subtotal: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     discount_type: Mapped[str] = mapped_column(String(8), default="none")  # none | percent | amount

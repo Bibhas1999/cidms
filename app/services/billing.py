@@ -297,6 +297,8 @@ class BillingService:
             patient_id=patient.id, patient_name=patient.name, patient_age=age_text(patient, today), patient_gender=patient.gender,
             patient_mobile=patient.mobile, patient_address=patient.address, guardian_name=patient.guardian_name,
             referring_doctor_id=doctor.id if doctor else None, referring_doctor_name=doctor.name if doctor else "",
+            referring_doctor_qualification=doctor.qualification if doctor else "",
+            referring_doctor_phone=doctor.phone if doctor else "",
             status="on_hold" if data.hold else "confirmed", notes=data.notes.strip(),
             created_by=self.current.id, created_by_name=self.current.user.full_name,
             subtotal=ZERO, total=ZERO, due=ZERO, items=[], payments=[],
@@ -339,7 +341,9 @@ class BillingService:
             raise Conflict("This bill is fully paid, so it can't be changed.")
         if invoice.status != "on_hold":
             raise Conflict("Put the bill on hold first, then change it.")
-        before = {"total": str(invoice.total), "tests": [
+        before = {"total": str(invoice.total), "referrer": [invoice.referring_doctor_name,
+                                                              invoice.referring_doctor_qualification,
+                                                              invoice.referring_doctor_phone], "tests": [
             {"name": i.test_name, "unit_price": str(i.unit_price), "quantity": i.quantity}
             for i in invoice.items if i.status != CANCELLED
         ]}
@@ -373,6 +377,10 @@ class BillingService:
         doctor = self._doctor(data.referring_doctor_id, data.referring_doctor_name)
         invoice.referring_doctor_id = doctor.id if doctor else None
         invoice.referring_doctor_name = doctor.name if doctor else ""
+        invoice.referring_doctor_qualification = (data.referring_doctor_qualification if data.referring_doctor_qualification is not None
+                                                  else doctor.qualification if doctor else "")
+        invoice.referring_doctor_phone = (data.referring_doctor_phone if data.referring_doctor_phone is not None
+                                          else doctor.phone if doctor else "")
         invoice.notes = data.notes.strip()
         self._price(invoice, data.discount_type, data.discount_value)
         if invoice.due < 0:
@@ -381,6 +389,8 @@ class BillingService:
         self.db.flush()
         self.audit.record(self.tenant_id, self.current.id, "bill.updated", "invoice", invoice.id, {
             "reason": data.reason, "total": [before["total"], str(invoice.total)],
+            "referrer": [before["referrer"], [invoice.referring_doctor_name, invoice.referring_doctor_qualification,
+                                                invoice.referring_doctor_phone]],
             "tests": [before["tests"], [
                 {"name": i.test_name, "unit_price": str(i.unit_price), "quantity": i.quantity}
                 for i in invoice.items if i.status != CANCELLED
@@ -407,6 +417,8 @@ class BillingService:
             "patient_address": invoice.patient_address,
             "referring_doctor_id": str(invoice.referring_doctor_id or ""),
             "referring_doctor_name": invoice.referring_doctor_name,
+            "referring_doctor_qualification": invoice.referring_doctor_qualification,
+            "referring_doctor_phone": invoice.referring_doctor_phone,
         }
         new_patient = patient.id != invoice.patient_id
         invoice.patient_id = patient.id
@@ -418,6 +430,10 @@ class BillingService:
         invoice.guardian_name = data.guardian_name if data.guardian_name is not None else patient.guardian_name if new_patient else invoice.guardian_name
         invoice.referring_doctor_id = doctor.id if doctor else None
         invoice.referring_doctor_name = doctor.name if doctor else data.referring_doctor_name or ""
+        invoice.referring_doctor_qualification = (data.referring_doctor_qualification if data.referring_doctor_qualification is not None
+                                                  else doctor.qualification if doctor else "")
+        invoice.referring_doctor_phone = (data.referring_doctor_phone if data.referring_doctor_phone is not None
+                                          else doctor.phone if doctor else "")
         self.db.flush()
         self.audit.record(self.tenant_id, self.current.id, "bill.parties_updated", "invoice", invoice.id,
                           {"before": before, "patient_id": str(patient.id),
@@ -425,7 +441,9 @@ class BillingService:
                            "patient_gender": invoice.patient_gender, "patient_mobile": invoice.patient_mobile,
                            "guardian_name": invoice.guardian_name, "patient_address": invoice.patient_address,
                            "referring_doctor_id": str(doctor.id if doctor else ""),
-                           "referring_doctor_name": invoice.referring_doctor_name})
+                           "referring_doctor_name": invoice.referring_doctor_name,
+                           "referring_doctor_qualification": invoice.referring_doctor_qualification,
+                           "referring_doctor_phone": invoice.referring_doctor_phone})
         return invoice
 
     def hold(self, invoice_id: uuid.UUID, reason: str) -> Invoice:

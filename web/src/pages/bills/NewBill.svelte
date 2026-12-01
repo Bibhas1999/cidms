@@ -314,6 +314,8 @@
         patient_gender: p?.gender ?? newPatient?.gender ?? "other", patient_address: p?.address ?? newPatient?.address ?? "",
         guardian_name: p?.guardian_name ?? newPatient?.guardian_name ?? "",
         referring_doctor_id: doctor && doctor.name === doctorText ? doctor.id : null, referring_doctor_name: doctorText.trim(),
+        referring_doctor_qualification: doctor && doctor.name === doctorText ? doctor.qualification : "",
+        referring_doctor_phone: doctor && doctor.name === doctorText ? doctor.phone : "",
         status: hold ? "on_hold" : "confirmed", subtotal: subtotal.toFixed(2), discount_type: discountType,
         discount_value: discountType === "none" ? "0" : String(Number(discountValue) || 0), discount_amount: discount.toFixed(2),
         total: total.toFixed(2), paid: paying.toFixed(2), due: dueAfter.toFixed(2), notes, cancel_reason: "", created_by_name: who,

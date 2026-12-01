@@ -54,7 +54,7 @@
   let patientEditOpen = $state(false);
   let doctorEditOpen = $state(false);
   let patientDetails = $state({ name: "", age: "", gender: "other", mobile: "", guardian: "", address: "" });
-  let referringDoctorName = $state("");
+  let referringDoctor = $state({ name: "", qualification: "", phone: "" });
   let partyBusy = $state(false);
 
   function openPatientEdit() {
@@ -67,7 +67,11 @@
   }
 
   function openDoctorEdit() {
-    referringDoctorName = bill?.referring_doctor_name ?? "";
+    referringDoctor = {
+      name: bill?.referring_doctor_name ?? "",
+      qualification: bill?.referring_doctor_qualification ?? "",
+      phone: bill?.referring_doctor_phone ?? "",
+    };
     doctorEditOpen = true;
   }
 
@@ -83,7 +87,13 @@
           patient_gender: patientDetails.gender, patient_mobile: patientDetails.mobile.trim(),
           guardian_name: patientDetails.guardian.trim(), patient_address: patientDetails.address.trim(),
           referring_doctor_name: bill.referring_doctor_name,
-        } : { referring_doctor_name: referringDoctorName.trim() }),
+          referring_doctor_qualification: bill.referring_doctor_qualification,
+          referring_doctor_phone: bill.referring_doctor_phone,
+        } : {
+          referring_doctor_name: referringDoctor.name.trim(),
+          referring_doctor_qualification: referringDoctor.qualification.trim(),
+          referring_doctor_phone: referringDoctor.phone.trim(),
+        }),
       });
       patientEditOpen = doctorEditOpen = false;
       notify(editing === "patient" ? "Patient details updated on this bill." : "Referrer updated on this bill.");
@@ -353,6 +363,8 @@
         {/snippet}
         <dl class="dl" style="grid-template-columns: 1fr">
           <div><dt>Referred by</dt><dd>{bill.referring_doctor_name || "Self"}</dd></div>
+          {#if bill.referring_doctor_qualification}<div><dt>Qualification</dt><dd>{bill.referring_doctor_qualification}</dd></div>{/if}
+          {#if bill.referring_doctor_phone}<div><dt>Phone</dt><dd class="tabular">{bill.referring_doctor_phone}</dd></div>{/if}
           <div><dt>Billed</dt><dd>{dateTime(bill.created_at)} by {bill.created_by_name || "—"}</dd></div>
           {#if bill.notes}<div><dt>Notes</dt><dd>{bill.notes}</dd></div>{/if}
         </dl>
@@ -390,11 +402,19 @@
   </FormDialog>
 
   <FormDialog bind:open={doctorEditOpen} title="Edit referrer" icon="edit" tone="info"
-              description="Enter a doctor or hospital name, or leave it blank for Self." submitLabel="Save referrer" submitIcon="check"
+              description="These details apply to this bill. The doctor's catalogue record is unchanged. Leave the name blank for Self." submitLabel="Save referrer" submitIcon="check" wide
               busy={partyBusy} onsubmit={() => saveParties("doctor")}>
-    <Field id="bill-referrer-name" label="Doctor or hospital" optional>
-      {#snippet children()}<input id="bill-referrer-name" class="input" maxlength="200" bind:value={referringDoctorName} placeholder="Name of doctor or hospital" />{/snippet}
-    </Field>
+    <div class="form-grid two">
+      <Field id="bill-referrer-name" label="Doctor or hospital" optional>
+        {#snippet children()}<input id="bill-referrer-name" class="input" maxlength="200" bind:value={referringDoctor.name} placeholder="Name of doctor or hospital" />{/snippet}
+      </Field>
+      <Field id="bill-referrer-qualification" label="Qualification" optional>
+        {#snippet children()}<input id="bill-referrer-qualification" class="input" maxlength="200" bind:value={referringDoctor.qualification} placeholder="e.g. MBBS, MD" />{/snippet}
+      </Field>
+      <Field id="bill-referrer-phone" label="Phone" optional>
+        {#snippet children()}<input id="bill-referrer-phone" class="input tabular" type="tel" maxlength="20" bind:value={referringDoctor.phone} />{/snippet}
+      </Field>
+    </div>
   </FormDialog>
 
   <FormDialog bind:open={payOpen} title="Collect a payment" icon="wallet" tone="info" description="{rupees(due)} is due on {bill.invoice_no}."

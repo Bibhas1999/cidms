@@ -38,6 +38,8 @@ export interface Bill extends BillSummary {
   patient_address: string;
   guardian_name: string;
   referring_doctor_id: string | null;
+  referring_doctor_qualification: string;
+  referring_doctor_phone: string;
   subtotal: string;
   discount_type: "none" | "percent" | "amount";
   discount_value: string;

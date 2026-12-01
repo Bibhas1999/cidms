@@ -254,9 +254,13 @@ class BillIn(Discount):
 class BillUpdateIn(Discount):
     referring_doctor_id: uuid.UUID | None = None
     referring_doctor_name: str = Field(default="", max_length=200)
+    referring_doctor_qualification: str | None = Field(default=None, max_length=200)
+    referring_doctor_phone: str | None = Field(default=None, max_length=20)
     lines: list[BillLineIn] = Field(min_length=1, max_length=50)
     notes: str = Field(default="", max_length=1000)
     reason: str = Field(min_length=3, max_length=300, description="Why the bill is being changed")
+    _qualification = field_validator("referring_doctor_qualification")(_strip)
+    _phone = field_validator("referring_doctor_phone")(_mobile)
 
 
 class BillPartiesIn(BaseModel):
@@ -269,12 +273,16 @@ class BillPartiesIn(BaseModel):
     guardian_name: str | None = Field(default=None, max_length=200)
     patient_address: str | None = Field(default=None, max_length=1000)
     referring_doctor_name: str | None = Field(default=None, max_length=200)
+    referring_doctor_qualification: str | None = Field(default=None, max_length=200)
+    referring_doctor_phone: str | None = Field(default=None, max_length=20)
 
     _name = field_validator("patient_name")(_person)
     _age = field_validator("patient_age")(_strip)
     _guardian = field_validator("guardian_name")(_guardian)
-    _mobile = field_validator("patient_mobile")(_mobile)
+    _patient_mobile = field_validator("patient_mobile")(_mobile)
     _referrer = field_validator("referring_doctor_name")(_referrer)
+    _qualification = field_validator("referring_doctor_qualification")(_strip)
+    _referrer_phone = field_validator("referring_doctor_phone")(_mobile)
 
 
 class ReasonIn(BaseModel):
@@ -348,6 +356,8 @@ class BillOut(BillSummaryOut):
     patient_address: str
     guardian_name: str
     referring_doctor_id: uuid.UUID | None
+    referring_doctor_qualification: str
+    referring_doctor_phone: str
     subtotal: Money
     discount_type: str
     discount_value: Money

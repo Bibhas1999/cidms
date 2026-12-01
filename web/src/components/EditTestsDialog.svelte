@@ -63,6 +63,7 @@
     try {
       const updated = await put<Bill>(`/api/bills/${bill.id}`, {
         referring_doctor_id: bill.referring_doctor_id, referring_doctor_name: bill.referring_doctor_id ? "" : bill.referring_doctor_name,
+        referring_doctor_qualification: bill.referring_doctor_qualification, referring_doctor_phone: bill.referring_doctor_phone,
         lines: rows.map((r) => (r.line ? { id: r.line.id, quantity: r.quantity, unit_price: r.unitPrice } : { test_id: r.test!.id, quantity: r.quantity, unit_price: r.unitPrice })),
         discount_type: bill.discount_type, discount_value: bill.discount_value, notes: bill.notes, reason,
       });
