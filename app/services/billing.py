@@ -309,7 +309,11 @@ class BillingService:
         )
         for position, line in enumerate(data.lines, start=1):
             self._new_line(invoice, position, tests[line.test_id], line.quantity)
-        self._price(invoice, data.discount_type, data.discount_value)
+        # A bill created directly on hold has no discount: held bills represent the full amount due.
+        if data.hold:
+            self._price(invoice, "none", ZERO)
+        else:
+            self._price(invoice, data.discount_type, data.discount_value)
         if data.offline and not data.offline.accept_new_total and invoice.total != q2(data.offline.printed_total):
             raise Conflict(f"Prices have changed since this bill was made offline: it was printed for {rupees(data.offline.printed_total)}, "
                            f"and today's prices make it {rupees(invoice.total)}.", "offline_total")
@@ -327,7 +331,7 @@ class BillingService:
             "invoice_no": invoice.invoice_no, "patient": patient.patient_no, "total": str(invoice.total), "paid": str(invoice.paid),
             "discount": str(invoice.discount_amount), "status": invoice.status,
             **({"offline_no": invoice.offline_no, "made_offline_at": made_offline.isoformat()} if made_offline else {})})
-        if getattr(self, "_over_limit", None):
+        if not data.hold and getattr(self, "_over_limit", None):
             events.discount_over_limit(self.db, invoice, self.current, self._over_limit)
         return invoice
 
@@ -342,7 +346,9 @@ class BillingService:
             raise Conflict("This bill is fully paid, so it can't be changed.")
         if invoice.status != "on_hold":
             raise Conflict("Put the bill on hold first, then change it.")
-        before = {"total": str(invoice.total), "referrer": [invoice.referring_doctor_name,
+        before = {"total": str(invoice.total), "discount_type": invoice.discount_type,
+                  "discount_value": str(invoice.discount_value), "discount_amount": str(invoice.discount_amount),
+                  "referrer": [invoice.referring_doctor_name,
                                                               invoice.referring_doctor_qualification,
                                                               invoice.referring_doctor_phone], "tests": [
             {"name": i.test_name, "unit_price": str(i.unit_price), "quantity": i.quantity}
@@ -383,13 +389,16 @@ class BillingService:
         invoice.referring_doctor_phone = (data.referring_doctor_phone if data.referring_doctor_phone is not None
                                           else doctor.phone if doctor else "")
         invoice.notes = data.notes.strip()
-        self._price(invoice, data.discount_type, data.discount_value)
+        # Discounts are cleared on hold and cannot be reintroduced while the bill remains held.
+        self._price(invoice, "none", ZERO)
         if invoice.due < 0:
             raise Invalid(f"{rupees(invoice.paid)} has been paid, more than the new total of {rupees(invoice.total)}. "
                           f"Refund {rupees(-invoice.due)} first, then change the bill.", "lines")
         self.db.flush()
         self.audit.record(self.tenant_id, self.current.id, "bill.updated", "invoice", invoice.id, {
             "reason": data.reason, "total": [before["total"], str(invoice.total)],
+            "discount": [[before["discount_type"], before["discount_value"], before["discount_amount"]],
+                         [invoice.discount_type, str(invoice.discount_value), str(invoice.discount_amount)]],
             "referrer": [before["referrer"], [invoice.referring_doctor_name, invoice.referring_doctor_qualification,
                                                 invoice.referring_doctor_phone]],
             "tests": [before["tests"], [
@@ -485,13 +494,17 @@ class BillingService:
 
     def hold(self, invoice_id: uuid.UUID, reason: str) -> Invoice:
         """Put a bill on hold, including a fully paid one. Treated like a fresh draft from here: what's been
-        paid so far stops counting (though it stays on record), so the bill is due again until it's repaid."""
+        paid so far stops counting and the discount is removed, so the full bill amount is due again."""
         invoice = self.get(invoice_id, lock=True)
         self._not_cancelled(invoice)
-        if invoice.status != "on_hold":
+        was_on_hold = invoice.status == "on_hold"
+        had_discount = invoice.discount_amount > 0
+        if not was_on_hold:
             invoice.status = "on_hold"
             invoice.held_at = utcnow()
-            self._settle(invoice)
+        self._price(invoice, "none", ZERO)
+        self._settle(invoice)
+        if not was_on_hold or had_discount:
             self.audit.record(self.tenant_id, self.current.id, "bill.held", "invoice", invoice.id, {"reason": reason})
         return invoice
 

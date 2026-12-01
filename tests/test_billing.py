@@ -85,6 +85,27 @@ def test_discounts_within_the_limit_and_above_it(centre):
     assert too_big.status_code == 422
 
 
+def test_holding_a_bill_clears_its_discount_and_makes_the_full_subtotal_due(centre):
+    front, owner, tests = centre["front"], centre["owner"], centre["tests"]
+    discounted = bill(front, tests, ["Lipid profile"], discount_type="percent", discount_value="10").json()
+    held = owner.post(f"/api/bills/{discounted['id']}/hold", json={"reason": "Review bill"}).json()
+    assert held["status"] == "on_hold"
+    assert held["discount_type"] == "none" and money(held["discount_value"]) == Decimal("0")
+    assert money(held["discount_amount"]) == Decimal("0")
+    assert money(held["total"]) == money(held["subtotal"]) == Decimal("600.00")
+    assert money(held["paid"]) == Decimal("0") and money(held["due"]) == Decimal("600.00")
+
+    confirmed = owner.post(f"/api/bills/{discounted['id']}/confirm").json()
+    assert confirmed["status"] == "confirmed"
+    assert confirmed["discount_type"] == "none" and money(confirmed["discount_amount"]) == Decimal("0")
+    assert money(confirmed["total"]) == money(confirmed["due"]) == Decimal("600.00")
+
+    made_held = bill(front, tests, ["Lipid profile"], discount_type="amount", discount_value="50", hold=True).json()
+    assert made_held["status"] == "on_hold"
+    assert made_held["discount_type"] == "none" and money(made_held["discount_amount"]) == Decimal("0")
+    assert money(made_held["total"]) == money(made_held["due"]) == Decimal("600.00")
+
+
 def test_cannot_take_more_than_the_bill(centre):
     r = bill(centre["front"], centre["tests"], ["CBC"], payments=[{"mode": "cash", "amount": "200"}, {"mode": "upi", "amount": "100", "reference": "UPI123"}])
     assert r.status_code == 422 and r.json()["field"] == "payments"

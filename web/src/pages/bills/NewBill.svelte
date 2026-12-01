@@ -250,6 +250,7 @@
   function save(print: boolean, holdNow = false) {
     if (saving || np.submitting) return;
     hold = holdNow;
+    if (holdNow) discountValue = "";
     errors = {};
     if (!patient && !addingPatient) { errors = { patient: "Choose a patient or add a new one." }; document.getElementById("patient-search")?.focus(); return; }
     if (addingPatient) { pendingPrint = print; void np.submit(); return; }
