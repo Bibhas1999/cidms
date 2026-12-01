@@ -83,14 +83,23 @@
     return () => ctrl.abort();
   });
 
-  // The four cards follow the date range in the header only, not the table's search or filters. (On Dues the
-  // page itself is "bills with money owed", so that stays.)
+  // The cards follow the date range in the header only, not the table's search or other filters. On the hold
+  // list, summarize held bills; on Dues, keep the page's due-only summary.
   let cards = $state<BillPage | null>(null);
   $effect(() => {
     const ctrl = new AbortController();
-    const query = { from, to, payment: dues ? "due" : undefined, page: 1, size: 1 };
+    const query = { from, to, status: holdList ? "on_hold" : undefined, payment: dues ? "due" : undefined, page: 1, size: 1 };
     void reload;
     get<BillPage>("/api/bills", query, ctrl.signal).then((d) => (cards = d)).catch(() => {});
+    return () => ctrl.abort();
+  });
+
+  let holdCount = $state(0);
+  $effect(() => {
+    const ctrl = new AbortController();
+    const query = { from, to, status: "on_hold", page: 1, size: 1 };
+    void reload;
+    get<BillPage>("/api/bills", query, ctrl.signal).then((d) => (holdCount = d.total)).catch(() => {});
     return () => ctrl.abort();
   });
 
@@ -198,14 +207,14 @@
 {:else}
   <!-- Four figures: total bills, total billed amount, collected, dues -->
   <div class="stat-row" aria-live="polite">
-    <StatCard label="Total bills" value={cards ? count(cards.total) : "—"} loading={!cards} icon="receipt"
-              note={rangeLabel(from, to)} tip="How many bills fall in the dates chosen at the top (the table's search and filters don't change these cards). Cancelled bills are included in this count." />
-    <StatCard label="Total billed amount" value={cards ? rupees(cards.sums.billed ?? 0) : "—"} loading={!cards} icon="rupee"
-              tip="What the bills in these dates came to, after discounts. Cancelled bills aren't counted." />
-    <StatCard label="Collected" value={cards ? rupees(cards.sums.paid) : "—"} loading={!cards} icon="wallet" tone="green"
-              tip="What has been paid on the bills in these dates, refunds taken off. Cancelled bills aren't counted." />
-    <StatCard label="Dues" value={cards ? rupees(cards.sums.due) : "—"} loading={!cards} icon="alert" tone="red" valueClass="money-due"
-              tip="Money still owed on the bills in these dates: their totals less what's been paid (refunds add back). Cancelled bills aren't counted." />
+    <StatCard label={holdList ? "Bills on hold" : "Total bills"} value={cards ? count(cards.total) : "—"} loading={!cards} icon="receipt"
+              note={rangeLabel(from, to)} tip={holdList ? "Held bills in the selected dates. These bills aren't counted in daily totals until confirmed." : "How many bills fall in the dates chosen at the top (the table's search and filters don't change these cards). Cancelled bills are included in this count."} />
+    <StatCard label={holdList ? "Total on hold" : "Total billed amount"} value={cards ? rupees(cards.sums.billed ?? 0) : "—"} loading={!cards} icon="rupee"
+              tip={holdList ? "The total value of held bills in the selected dates." : "What the bills in these dates came to, after discounts. Cancelled bills aren't counted."} />
+    <StatCard label={holdList ? "Paid on hold bills" : "Collected"} value={cards ? rupees(cards.sums.paid) : "—"} loading={!cards} icon="wallet" tone="green"
+              tip={holdList ? "Payments currently counted on held bills. Held bills are due in full until confirmed." : "What has been paid on the bills in these dates, refunds taken off. Cancelled bills aren't counted."} />
+    <StatCard label={holdList ? "Due on hold bills" : "Dues"} value={cards ? rupees(cards.sums.due) : "—"} loading={!cards} icon="alert" tone="red" valueClass="money-due"
+              tip={holdList ? "Full amount due on held bills until they are confirmed." : "Money still owed on the bills in these dates: their totals less what's been paid (refunds add back). Cancelled bills aren't counted."} />
   </div>
 {/if}
 
@@ -213,7 +222,7 @@
   {#if !dues}
     <nav class="tabs" aria-label="Bill lists">
       <a class="tab" aria-current={!holdList ? "page" : undefined} href="/bills">Bills</a>
-      <a class="tab" aria-current={holdList ? "page" : undefined} href="/bills?status=on_hold">On hold</a>
+      <a class="tab" aria-current={holdList ? "page" : undefined} href="/bills?status=on_hold">On hold<span class="badge badge-plain tab-count">{count(holdCount)}</span></a>
     </nav>
   {/if}
   <FilterBar placeholder="Patient name, mobile or bill number…" searchLabel="Search bills" {moreKeys} noun={dues ? "dues" : "bills"}
