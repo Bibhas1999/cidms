@@ -13,14 +13,13 @@ from sqlalchemy import select
 
 from app.catalog import ROLES
 from app.core.db import scoped_session
-from app.core.passwords import hash_password
+from app.core.passwords import DEFAULT_TEMPORARY_PASSWORD, hash_password
 from app.models import Role, Tenant, User, UserRole
 
 
 def temporary_password() -> str:
-    """A random one-time password; they choose their own at first sign-in."""
-    from app.core.passwords import random_temporary_password
-    return random_temporary_password()
+    """The default one-time password; they choose their own at first sign-in."""
+    return DEFAULT_TEMPORARY_PASSWORD
 
 
 def create_user(workspace: str, email: str, name: str, role_code: str) -> str:

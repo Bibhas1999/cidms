@@ -12,6 +12,8 @@ from app.core.config import get_settings
 from app.core.errors import Invalid
 
 _hasher = PasswordHasher()
+# New accounts receive this one-time password and must choose their own at first sign-in.
+DEFAULT_TEMPORARY_PASSWORD = "supreme@123"  # noqa: S105
 # Checked when the email matches nobody, so a wrong email takes as long as a wrong password.
 _DUMMY_HASH = _hasher.hash("timing-equaliser-not-a-password")
 

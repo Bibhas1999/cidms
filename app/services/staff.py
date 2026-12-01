@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.catalog import OWNER_ONLY_ROLES
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
-from app.core.passwords import check_strength, hash_password, random_temporary_password
+from app.core.passwords import DEFAULT_TEMPORARY_PASSWORD, check_strength, hash_password, random_temporary_password
 from app.core.security import CurrentUser, revoke_user_sessions
 from app.models import Tenant, User
 from app.repositories.users import RoleRepository, UserRepository
@@ -96,7 +96,7 @@ class StaffService:
         if self.users.by_email(self.tenant_id, email):
             raise Conflict("Someone here already uses that email.", "email")
         roles = self._resolve_roles(data.role_ids)
-        temporary = data.temporary_password.strip() or random_temporary_password()
+        temporary = data.temporary_password.strip() or DEFAULT_TEMPORARY_PASSWORD
         check_strength(temporary, "temporary_password")
         self._check_user_limit()
         self.temporary_password = temporary  # shown once to whoever added them

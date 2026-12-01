@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import Conflict, Invalid, NotFound
-from app.core.passwords import check_strength, hash_password
+from app.core.passwords import DEFAULT_TEMPORARY_PASSWORD, check_strength, hash_password
 from app.core.security import CurrentUser
 from app.core.tenancy import forget_tenant
 from app.models import Plan, Tenant, TenantSettings, User, UserSession, utcnow
@@ -52,14 +52,15 @@ class ClientService:
         if self.db.scalar(select(Tenant.id).where(Tenant.slug == data.slug)):
             raise Conflict("Another client already uses that address.", "slug")
         plan = self._plan(data.plan_id)
-        check_strength(data.owner_temporary_password, "owner_temporary_password")
+        temporary_password = data.owner_temporary_password.strip() or DEFAULT_TEMPORARY_PASSWORD
+        check_strength(temporary_password, "owner_temporary_password")
         tenant = Tenant(slug=data.slug, name=data.name.strip(), kind=data.kind, plan_id=plan.id if plan else None)
         self.db.add(tenant)
         self.db.flush()
         self.db.add(TenantSettings(tenant_id=tenant.id, legal_name=tenant.name,
                                    invoice_prefix="".join(w[0] for w in tenant.name.split()[:3]).upper() or "INV"))
         owner = User(tenant_id=tenant.id, email=data.owner_email.strip().lower(), full_name=data.owner_name.strip(),
-                     password_hash=hash_password(data.owner_temporary_password), must_change_password=True)
+                     password_hash=hash_password(temporary_password), must_change_password=True)
         self.db.add(owner)
         self.db.flush()
         owner_role = RoleRepository(self.db).by_code("client", "owner")

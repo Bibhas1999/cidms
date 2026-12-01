@@ -80,7 +80,8 @@
     is_active: z.boolean(),
   });
   const labels = { full_name: "Full name", email: "Email", mobile: "Mobile", role_ids: "Roles", temporary_password: "Temporary password", is_active: "Active" };
-  const blank = { full_name: "", email: "", mobile: "", role_ids: [] as string[], temporary_password: "", is_active: true };
+  const DEFAULT_TEMPORARY_PASSWORD = "supreme@123";
+  const blank = { full_name: "", email: "", mobile: "", role_ids: [] as string[], temporary_password: DEFAULT_TEMPORARY_PASSWORD, is_active: true };
 
   const form = new Form({
     schema, initial: blank,
@@ -88,7 +89,7 @@
       if (editing) return;
       const e = email().safeParse(v.email);
       if (!e.success) add("email", e.error.issues[0].message);
-      if (v.temporary_password.trim() && v.temporary_password.trim().length < 10) add("temporary_password", "Use at least 10 characters, or leave it empty for a random one.");
+      if (v.temporary_password.trim() && v.temporary_password.trim().length < 10) add("temporary_password", "Use at least 10 characters.");
     },
     onSubmit: async (v) => {
       if (editing) {
@@ -105,16 +106,10 @@
     },
   });
 
-  // A random one-time password for each person (like "Kmrt-4829-Vbxe"). It works once: at the first sign-in
-  // they must choose their own. Left empty, the server makes one; either way it's shown once after saving.
-  const LETTERS = "abcdefghjkmnpqrstuvwxyz";
-  const pick = (chars: string, n: number) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => chars[x % chars.length]).join("");
-  const word = () => { const w = pick(LETTERS, 4); return w[0].toUpperCase() + w.slice(1); };
-  const generatePassword = (): string => `${word()}-${pick("23456789", 4)}-${word()}`;
-
+  // The default one-time password works once; at first sign-in they must choose their own.
   function openAdd() {
     editing = null;
-    form.reset({ ...blank, temporary_password: generatePassword() });
+    form.reset({ ...blank, temporary_password: DEFAULT_TEMPORARY_PASSWORD });
     dialogOpen = true;
   }
 
@@ -246,12 +241,12 @@
     </fieldset>
     {#if !editing}
       <Field id="s_temporary_password" label="Temporary password" required error={form.error("temporary_password")}
-             tip="A random password, different for each person. Tell them this password: it works once, and at their first sign-in they must choose their own.">
+             tip="New staff start with supreme@123. It works once; at first sign-in they must choose their own password.">
         {#snippet children({ invalid, describedby })}
           <div class="row">
             <input id="s_temporary_password" class="input mono" bind:value={form.values.temporary_password} {...form.field("temporary_password")}
                    aria-invalid={invalid} aria-describedby={describedby} />
-            <IconButton icon="refresh" label="Make another random password" variant="outline" onclick={() => (form.values.temporary_password = generatePassword())} />
+            <IconButton icon="refresh" label="Restore default password" variant="outline" onclick={() => (form.values.temporary_password = DEFAULT_TEMPORARY_PASSWORD)} />
           </div>
         {/snippet}
       </Field>

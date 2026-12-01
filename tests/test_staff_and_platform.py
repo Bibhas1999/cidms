@@ -1,7 +1,5 @@
 """Permissions, staff rules, centre settings, and the platform's client management."""
 
-import re
-
 from sqlalchemy import select
 
 from app.core.db import scoped_session
@@ -76,18 +74,17 @@ def test_an_admin_cannot_create_owners(alpha):
     assert r.status_code == 403
 
 
-def test_everyone_gets_their_own_random_temporary_password(alpha):
+def test_new_staff_get_the_default_temporary_password_and_must_change_it(alpha):
     make_user(alpha, "owner@alpha.in", ["owner"])
     c = browser("alpha.localhost")
     c.login("owner@alpha.in")
     r = c.post("/api/staff", json={"full_name": "Tapas Patra", "email": "tapas@alpha.in", "role_ids": _role_ids(c, "receptionist")})
     assert r.status_code == 201, r.text
     first_pw = r.json()["temporary_password"]
-    assert re.fullmatch(r"[A-Z][a-z]{3}-[2-9]{4}-[A-Z][a-z]{3}", first_pw)
-    assert browser("alpha.localhost").login("tapas@alpha.in", "supreme@123").status_code == 401  # no shared password any more
+    assert first_pw == "supreme@123"
     assert browser("alpha.localhost").login("tapas@alpha.in", first_pw).json()["must_change_password"] is True
     other = c.post("/api/staff", json={"full_name": "Rina Das", "email": "rina@alpha.in", "role_ids": _role_ids(c, "receptionist")})
-    assert other.json()["temporary_password"] != first_pw
+    assert other.json()["temporary_password"] == first_pw
     # A reset without a password makes a new random one, and they must choose their own again.
     reset = c.post(f"/api/staff/{r.json()['id']}/reset-password", json={})
     assert reset.status_code == 200
@@ -165,8 +162,7 @@ def test_platform_owner_onboards_a_client_whose_owner_can_sign_in():
     assert p.login("boss@platform.in").status_code == 200
     plan_id = p.get("/api/platform/plans").json()[0]["id"]
     r = p.post("/api/platform/clients", json={"slug": "gamma-labs", "name": "Gamma Labs", "kind": "diagnostic", "plan_id": plan_id,
-                                              "owner_name": "Gamma Owner", "owner_email": "owner@gamma.in",
-                                              "owner_temporary_password": "Welcome-12345"})
+                                              "owner_name": "Gamma Owner", "owner_email": "owner@gamma.in"})
     assert r.status_code == 201, r.text
     assert p.post("/api/platform/clients", json={"slug": "gamma-labs", "name": "Again", "owner_name": "X Y",
                                                  "owner_email": "x@y.in", "owner_temporary_password": "Welcome-12345"}).status_code == 409
@@ -174,14 +170,14 @@ def test_platform_owner_onboards_a_client_whose_owner_can_sign_in():
                                                  "owner_email": "x@y.in", "owner_temporary_password": "Welcome-12345"}).status_code == 422
 
     owner = browser("gamma-labs.localhost")
-    me = owner.login("owner@gamma.in", "Welcome-12345").json()
+    me = owner.login("owner@gamma.in", "supreme@123").json()
     assert me["workspace"]["name"] == "Gamma Labs" and me["roles"] == ["Owner"]
 
     # Suspending signs everyone out and keeps them out.
     client_id = r.json()["id"]
     assert p.patch(f"/api/platform/clients/{client_id}", json={"status": "suspended"}).json()["status"] == "suspended"
     assert owner.get("/api/auth/me").status_code == 401
-    assert browser("gamma-labs.localhost").login("owner@gamma.in", "Welcome-12345").status_code == 403
+    assert browser("gamma-labs.localhost").login("owner@gamma.in", "supreme@123").status_code == 403
 
 
 def test_platform_staff_list_shows_only_platform_people(alpha):

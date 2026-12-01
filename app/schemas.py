@@ -7,6 +7,8 @@ from typing import Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.passwords import DEFAULT_TEMPORARY_PASSWORD
+
 T = TypeVar("T")
 
 
@@ -128,7 +130,7 @@ class StaffCreateIn(BaseModel):
     full_name: str = Field(min_length=2, max_length=200)
     mobile: str = Field(default="", max_length=20)
     role_ids: list[uuid.UUID] = Field(min_length=1)
-    temporary_password: str = Field(default="", max_length=200)  # empty: a random one is made
+    temporary_password: str = Field(default=DEFAULT_TEMPORARY_PASSWORD, max_length=200)
 
     _m = field_validator("mobile")(_mobile)
 
@@ -222,7 +224,7 @@ class ClientCreateIn(BaseModel):
     plan_id: uuid.UUID | None = None
     owner_name: str = Field(min_length=2, max_length=200)
     owner_email: EmailStr
-    owner_temporary_password: str = Field(min_length=1, max_length=200)
+    owner_temporary_password: str = Field(default=DEFAULT_TEMPORARY_PASSWORD, min_length=1, max_length=200)
 
 
 class ClientUpdateIn(BaseModel):

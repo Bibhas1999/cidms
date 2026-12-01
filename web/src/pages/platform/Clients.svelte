@@ -85,9 +85,10 @@
   });
   const labels = { name: "Centre name", slug: "Address", kind: "Type", plan_id: "Plan", owner_name: "Owner's name",
                    owner_email: "Owner's email", owner_temporary_password: "Temporary password" };
+  const DEFAULT_TEMPORARY_PASSWORD = "supreme@123";
   type Values = z.input<typeof schema>;
   const blank = (): Values => ({ name: "", slug: "", kind: "diagnostic", plan_id: plans[0]?.id ?? "", owner_name: "", owner_email: "",
-                                 owner_temporary_password: `Welcome-${crypto.getRandomValues(new Uint32Array(1))[0] % 90000 + 10000}` });
+                                 owner_temporary_password: DEFAULT_TEMPORARY_PASSWORD });
 
   const form = new Form({
     schema, initial: blank(),

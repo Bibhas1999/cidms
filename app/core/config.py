@@ -44,9 +44,9 @@ class Settings(BaseSettings):
 
     # First sign-in details used by "python -m app.seed" (each person must change the password at first sign-in).
     seed_platform_owner_email: str = "owner@cidms.local"
-    seed_platform_owner_password: str = "Change-me-now-1"  # noqa: S105 (local default; app.seed refuses it in production)
+    seed_platform_owner_password: str = "supreme@123"  # noqa: S105 (local default; app.seed refuses it in production)
     seed_supreme_owner_email: str = "owner@supreme.local"
-    seed_supreme_owner_password: str = "Change-me-now-1"  # noqa: S105 (local default; app.seed refuses it in production)
+    seed_supreme_owner_password: str = "supreme@123"  # noqa: S105 (local default; app.seed refuses it in production)
 
     # Files the app keeps (logos now; signatures, reports and uploads later), outside the web folder.
     storage_dir: str = "storage"
