@@ -389,20 +389,32 @@ class BillingService:
             if doctor is None:
                 raise Invalid("Choose a doctor from the list.", "referring_doctor_id")
 
-        before = {"patient_id": str(invoice.patient_id), "referring_doctor_id": str(invoice.referring_doctor_id or "")}
+        before = {
+            "patient_id": str(invoice.patient_id), "patient_name": invoice.patient_name,
+            "patient_age": invoice.patient_age, "patient_gender": invoice.patient_gender,
+            "patient_mobile": invoice.patient_mobile, "guardian_name": invoice.guardian_name,
+            "patient_address": invoice.patient_address,
+            "referring_doctor_id": str(invoice.referring_doctor_id or ""),
+            "referring_doctor_name": invoice.referring_doctor_name,
+        }
+        new_patient = patient.id != invoice.patient_id
         invoice.patient_id = patient.id
-        invoice.patient_name = patient.name
-        invoice.patient_age = age_text(patient, invoice.bill_date)
-        invoice.patient_gender = patient.gender
-        invoice.patient_mobile = patient.mobile
-        invoice.patient_address = patient.address
-        invoice.guardian_name = patient.guardian_name
+        invoice.patient_name = data.patient_name if data.patient_name is not None else patient.name if new_patient else invoice.patient_name
+        invoice.patient_age = data.patient_age if data.patient_age is not None else age_text(patient, invoice.bill_date) if new_patient else invoice.patient_age
+        invoice.patient_gender = data.patient_gender if data.patient_gender is not None else patient.gender if new_patient else invoice.patient_gender
+        invoice.patient_mobile = data.patient_mobile if data.patient_mobile is not None else patient.mobile if new_patient else invoice.patient_mobile
+        invoice.patient_address = data.patient_address if data.patient_address is not None else patient.address if new_patient else invoice.patient_address
+        invoice.guardian_name = data.guardian_name if data.guardian_name is not None else patient.guardian_name if new_patient else invoice.guardian_name
         invoice.referring_doctor_id = doctor.id if doctor else None
-        invoice.referring_doctor_name = doctor.name if doctor else ""
+        invoice.referring_doctor_name = doctor.name if doctor else data.referring_doctor_name or ""
         self.db.flush()
         self.audit.record(self.tenant_id, self.current.id, "bill.parties_updated", "invoice", invoice.id,
                           {"before": before, "patient_id": str(patient.id),
-                           "referring_doctor_id": str(doctor.id if doctor else "")})
+                           "patient_name": invoice.patient_name, "patient_age": invoice.patient_age,
+                           "patient_gender": invoice.patient_gender, "patient_mobile": invoice.patient_mobile,
+                           "guardian_name": invoice.guardian_name, "patient_address": invoice.patient_address,
+                           "referring_doctor_id": str(doctor.id if doctor else ""),
+                           "referring_doctor_name": invoice.referring_doctor_name})
         return invoice
 
     def hold(self, invoice_id: uuid.UUID, reason: str) -> Invoice:

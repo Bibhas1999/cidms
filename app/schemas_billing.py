@@ -261,6 +261,19 @@ class BillUpdateIn(Discount):
 class BillPartiesIn(BaseModel):
     patient_id: uuid.UUID
     referring_doctor_id: uuid.UUID | None = None
+    patient_name: str | None = Field(default=None, min_length=2, max_length=200)
+    patient_age: str | None = Field(default=None, max_length=20)
+    patient_gender: Gender | None = None
+    patient_mobile: str | None = Field(default=None, max_length=20)
+    guardian_name: str | None = Field(default=None, max_length=200)
+    patient_address: str | None = Field(default=None, max_length=1000)
+    referring_doctor_name: str | None = Field(default=None, max_length=200)
+
+    _name = field_validator("patient_name")(_person)
+    _age = field_validator("patient_age")(_strip)
+    _guardian = field_validator("guardian_name")(_guardian)
+    _mobile = field_validator("patient_mobile")(_mobile)
+    _referrer = field_validator("referring_doctor_name")(_referrer)
 
 
 class ReasonIn(BaseModel):

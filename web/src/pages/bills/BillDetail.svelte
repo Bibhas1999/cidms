@@ -2,24 +2,21 @@
   import { connection } from "../../lib/connection.svelte";
   import { outbox } from "../../lib/outbox.svelte";
   import { FEATURES } from "../../lib/features";
-  import Combobox from "../../components/Combobox.svelte";
   import FormDialog from "../../components/FormDialog.svelte";
   import EditTestsDialog from "../../components/EditTestsDialog.svelte";
   import Field from "../../components/Field.svelte";
   import Icon from "../../components/Icon.svelte";
   import { ApiError, get, newRequestKey, post, put } from "../../lib/api";
-  import { BILL_STATUS, LINE_STATUS, PAYMENT_MODES, modeLabel, paymentState, type Bill, type Doctor, type Patient, type PaymentMode } from "../../lib/bill-types";
+  import { BILL_STATUS, LINE_STATUS, PAYMENT_MODES, modeLabel, paymentState, type Bill, type Patient, type PaymentMode } from "../../lib/bill-types";
   import { date, dateTime, rupees } from "../../lib/format";
   import { session } from "../../lib/session.svelte";
   import { notify, notifyError } from "../../lib/toast.svelte";
   import { tooltip } from "../../lib/tooltip";
-  import type { Page } from "../../lib/types";
 
   let { params }: { params: Record<string, string> } = $props();
 
   let bill = $state<Bill | null>(null);
   let linkedPatient = $state<Patient | null>(null);
-  let linkedDoctor = $state<Doctor | null>(null);
   let loadError = $state("");
 
   async function load() {
@@ -27,9 +24,6 @@
       const loaded = await get<Bill>(`/api/bills/${params.id}`);
       bill = loaded;
       linkedPatient = await get<Patient>(`/api/patients/${loaded.patient_id}`).catch(() => null);
-      linkedDoctor = loaded.referring_doctor_id
-        ? await get<Doctor>(`/api/doctors/${loaded.referring_doctor_id}`).catch(() => null)
-        : null;
       loadError = "";
     } catch (e) {
       loadError = (e as Error).message;
@@ -55,47 +49,42 @@
   const editable = $derived(live && bill?.status === "on_hold" && !fullyPaid);
   const pay = $derived(bill ? paymentState(bill) : null);
 
-  const searchPatients = (q: string, page: number, size: number, signal: AbortSignal) =>
-    get<Page<Patient>>("/api/patients", { search: q, page, size }, signal);
-  const searchDoctors = (q: string, page: number, size: number, signal: AbortSignal) =>
-    get<Page<Doctor>>("/api/doctors", { search: q, active: true, page, size }, signal);
-
   let patientEditOpen = $state(false);
   let doctorEditOpen = $state(false);
-  let patientChoice = $state<Patient | null>(null);
-  let doctorChoice = $state<Doctor | null>(null);
-  let patientQuery = $state("");
-  let doctorQuery = $state("");
+  let patientDetails = $state({ name: "", age: "", gender: "other", mobile: "", guardian: "", address: "" });
+  let referringDoctorName = $state("");
   let partyBusy = $state(false);
 
   function openPatientEdit() {
-    patientChoice = linkedPatient;
-    patientQuery = linkedPatient?.name ?? bill?.patient_name ?? "";
+    if (!bill) return;
+    patientDetails = {
+      name: bill.patient_name, age: bill.patient_age, gender: bill.patient_gender || "other",
+      mobile: bill.patient_mobile, guardian: bill.guardian_name, address: bill.patient_address,
+    };
     patientEditOpen = true;
   }
 
   function openDoctorEdit() {
-    doctorChoice = linkedDoctor;
-    doctorQuery = linkedDoctor?.name ?? "";
+    referringDoctorName = bill?.referring_doctor_name ?? "";
     doctorEditOpen = true;
   }
 
   async function saveParties(editing: "patient" | "doctor") {
     if (!bill) return;
-    const patient = editing === "patient" ? patientChoice : linkedPatient;
-    const patientId = patient?.id ?? bill.patient_id;
-    const doctor = editing === "doctor" ? doctorChoice : linkedDoctor;
-    if (editing === "patient" && !patient) return;
     partyBusy = true;
     try {
       bill = await put<Bill>(`/api/bills/${bill.id}/parties`, {
-        patient_id: patientId,
-        referring_doctor_id: doctor?.id ?? null,
+        patient_id: bill.patient_id,
+        referring_doctor_id: editing === "doctor" ? null : bill.referring_doctor_id,
+        ...(editing === "patient" ? {
+          patient_name: patientDetails.name.trim(), patient_age: patientDetails.age.trim(),
+          patient_gender: patientDetails.gender, patient_mobile: patientDetails.mobile.trim(),
+          guardian_name: patientDetails.guardian.trim(), patient_address: patientDetails.address.trim(),
+          referring_doctor_name: bill.referring_doctor_name,
+        } : { referring_doctor_name: referringDoctorName.trim() }),
       });
-      if (patient) linkedPatient = patient;
-      linkedDoctor = doctor;
       patientEditOpen = doctorEditOpen = false;
-      notify("Bill links updated.");
+      notify(editing === "patient" ? "Patient details updated on this bill." : "Referrer updated on this bill.");
     } catch (e) {
       notifyError(e, { title: "Couldn't update the bill links" });
     } finally {
@@ -230,7 +219,7 @@
         {#if bill.status !== "confirmed"}<span class="badge {BILL_STATUS[bill.status][0]}">{BILL_STATUS[bill.status][1]}</span>{/if}
       </div>
       <h1 class="page-title mono" style="font-family: var(--font-heading)">{bill.invoice_no}</h1>
-      <p class="page-description">{linkedPatient?.name ?? bill.patient_name} · {date(bill.bill_date)} · billed by {bill.created_by_name || "—"}{#if bill.legacy_no} · old bill #{bill.legacy_no}{/if}
+      <p class="page-description">{bill.patient_name} · {date(bill.bill_date)} · billed by {bill.created_by_name || "—"}{#if bill.legacy_no} · old bill #{bill.legacy_no}{/if}
         {#if pay}<span class="badge {pay[0]}">{pay[1]}</span>{/if}</p>
     </div>
     <div class="row-wrap">
@@ -345,26 +334,26 @@
         <div class="card-header"><h2 class="card-title" id="patient-title">Patient</h2>
           <div class="row" style="gap: 4px">
             {#if linkedPatient}<a class="btn btn-ghost btn-sm" href="/patients/{linkedPatient.id}">Open</a>{/if}
-            {#if live && session.can("billing.edit")}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Change linked patient" use:tooltip={"Change linked patient"} onclick={openPatientEdit}><Icon name="edit" size="sm" /></button>{/if}
+            {#if live && session.can("billing.edit")}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Edit patient details" use:tooltip={"Edit patient details"} onclick={openPatientEdit}><Icon name="edit" size="sm" /></button>{/if}
           </div>
         </div>
         <div class="card-content">
           <dl class="dl" style="grid-template-columns: 1fr">
-            <div><dt>Name</dt><dd class="font-semibold">{linkedPatient?.name ?? bill.patient_name}</dd></div>
-            <div><dt>Age and gender</dt><dd>{[linkedPatient?.age_years != null ? `${linkedPatient.age_years} Y` : bill.patient_age, linkedPatient?.gender ?? bill.patient_gender].filter(Boolean).join(" · ") || "—"}</dd></div>
-            <div><dt>Mobile</dt><dd class="tabular">{(linkedPatient?.mobile ?? bill.patient_mobile) || "—"}</dd></div>
-            {#if linkedPatient?.guardian_name || bill.guardian_name}<div><dt>Guardian (C/O)</dt><dd>{linkedPatient?.guardian_name ?? bill.guardian_name}</dd></div>{/if}
-            {#if linkedPatient?.address || bill.patient_address}<div><dt>Address</dt><dd>{linkedPatient?.address ?? bill.patient_address}</dd></div>{/if}
+            <div><dt>Name</dt><dd class="font-semibold">{bill.patient_name}</dd></div>
+            <div><dt>Age and gender</dt><dd>{[bill.patient_age, bill.patient_gender].filter(Boolean).join(" · ") || "—"}</dd></div>
+            <div><dt>Mobile</dt><dd class="tabular">{bill.patient_mobile || "—"}</dd></div>
+            {#if bill.guardian_name}<div><dt>Guardian (C/O)</dt><dd>{bill.guardian_name}</dd></div>{/if}
+            {#if bill.patient_address}<div><dt>Address</dt><dd>{bill.patient_address}</dd></div>{/if}
           </dl>
         </div>
       </section>
-      <section class="card" aria-labelledby="bill-title">
-        <div class="card-header"><h2 class="card-title" id="bill-title">Bill</h2>
-          {#if live && session.can("billing.edit")}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Change referring doctor" use:tooltip={"Change referring doctor"} onclick={openDoctorEdit}><Icon name="edit" size="sm" /></button>{/if}
+      <section class="card" aria-labelledby="referral-title">
+        <div class="card-header"><h2 class="card-title" id="referral-title">Referral</h2>
+          {#if live && session.can("billing.edit")}<button class="btn btn-ghost btn-icon btn-sm" aria-label="Edit referrer" use:tooltip={"Edit referrer"} onclick={openDoctorEdit}><Icon name="edit" size="sm" /></button>{/if}
         </div>
         <div class="card-content">
           <dl class="dl" style="grid-template-columns: 1fr">
-            <div><dt>Referred by</dt><dd>{linkedDoctor?.name ?? (bill.referring_doctor_id ? bill.referring_doctor_name : "Self")}</dd></div>
+            <div><dt>Referred by</dt><dd>{bill.referring_doctor_name || "Self"}</dd></div>
             <div><dt>Billed</dt><dd>{dateTime(bill.created_at)} by {bill.created_by_name || "—"}</dd></div>
             {#if bill.notes}<div><dt>Notes</dt><dd>{bill.notes}</dd></div>{/if}
           </dl>
@@ -375,31 +364,39 @@
 
   <EditTestsDialog bind:open={editOpen} {bill} onsaved={(b) => (bill = b)} />
 
-  <FormDialog bind:open={patientEditOpen} title="Change linked patient" icon="edit" tone="info"
-              description="Choose the patient record associated with this bill." submitLabel="Save patient" submitIcon="check"
-              busy={partyBusy} disabled={!patientChoice} onsubmit={() => saveParties("patient")}>
-    <Combobox id="bill-patient-search" label="Patient record" placeholder="Name, mobile or patient number…"
-              searchPage={searchPatients} bind:value={patientQuery}
-              onpick={(p) => { patientChoice = p; patientQuery = p.name; }} emptyText="No patient found.">
-      {#snippet option(p)}
-        <div class="row-between"><span><span class="font-semibold">{p.name}</span> <span class="text-xs text-muted mono">{p.patient_no}</span></span>
-          <span class="text-sm text-muted tabular">{p.mobile || "—"}</span></div>
-      {/snippet}
-    </Combobox>
+  <FormDialog bind:open={patientEditOpen} title="Edit patient details" icon="edit" tone="info" wide
+              description="These details apply to this bill; the patient's saved record is unchanged." submitLabel="Save patient" submitIcon="check"
+              busy={partyBusy} disabled={!patientDetails.name.trim() || !patientDetails.gender} onsubmit={() => saveParties("patient")}>
+    <div class="form-grid two">
+      <Field id="bill-patient-name" label="Full name" required>
+        {#snippet children()}<input id="bill-patient-name" class="input" maxlength="200" bind:value={patientDetails.name} />{/snippet}
+      </Field>
+      <Field id="bill-patient-mobile" label="Mobile" optional>
+        {#snippet children()}<input id="bill-patient-mobile" class="input tabular" type="tel" maxlength="20" bind:value={patientDetails.mobile} />{/snippet}
+      </Field>
+      <Field id="bill-patient-age" label="Age" optional>
+        {#snippet children()}<input id="bill-patient-age" class="input" maxlength="20" bind:value={patientDetails.age} />{/snippet}
+      </Field>
+      <Field id="bill-patient-gender" label="Gender" required>
+        {#snippet children()}<select id="bill-patient-gender" class="select" bind:value={patientDetails.gender}>
+          <option value="female">Female</option><option value="male">Male</option><option value="other">Other</option>
+        </select>{/snippet}
+      </Field>
+      <Field id="bill-patient-guardian" label="Guardian (C/O)" optional>
+        {#snippet children()}<input id="bill-patient-guardian" class="input" maxlength="200" bind:value={patientDetails.guardian} />{/snippet}
+      </Field>
+      <Field id="bill-patient-address" label="Address" optional>
+        {#snippet children()}<input id="bill-patient-address" class="input" maxlength="1000" bind:value={patientDetails.address} />{/snippet}
+      </Field>
+    </div>
   </FormDialog>
 
-  <FormDialog bind:open={doctorEditOpen} title="Change referring doctor" icon="edit" tone="info"
-              description="Choose a doctor or hospital, or set the bill to Self." submitLabel="Save referrer" submitIcon="check"
+  <FormDialog bind:open={doctorEditOpen} title="Edit referrer" icon="edit" tone="info"
+              description="Enter a doctor or hospital name, or leave it blank for Self." submitLabel="Save referrer" submitIcon="check"
               busy={partyBusy} onsubmit={() => saveParties("doctor")}>
-    <Combobox id="bill-doctor-search" label="Doctor or hospital" placeholder="Name, degree or phone…"
-              icon="stethoscope" searchPage={searchDoctors} bind:value={doctorQuery}
-              onpick={(d) => { doctorChoice = d; doctorQuery = d.name; }} emptyText="No doctor found.">
-      {#snippet option(d)}
-        <div class="row-between"><span class="font-semibold">{d.name}</span><span class="text-sm text-muted tabular">{d.phone || "—"}</span></div>
-        {#if d.qualification}<div class="text-xs text-muted">{d.qualification}</div>{/if}
-      {/snippet}
-    </Combobox>
-    <button class="btn btn-ghost btn-sm" type="button" onclick={() => { doctorChoice = null; doctorQuery = ""; }}>Set to Self</button>
+    <Field id="bill-referrer-name" label="Doctor or hospital" optional>
+      {#snippet children()}<input id="bill-referrer-name" class="input" maxlength="200" bind:value={referringDoctorName} placeholder="Name of doctor or hospital" />{/snippet}
+    </Field>
   </FormDialog>
 
   <FormDialog bind:open={payOpen} title="Collect a payment" icon="wallet" tone="info" description="{rupees(due)} is due on {bill.invoice_no}."

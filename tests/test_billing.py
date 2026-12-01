@@ -196,6 +196,19 @@ def test_bill_parties_are_updated_by_entity_id(centre):
     assert updated["referring_doctor_id"] is None and updated["referring_doctor_name"] == ""
     assert owner.get(f"/api/patients/{updated['patient_id']}").json()["id"] == second_patient["id"]
 
+    details = owner.put(f"/api/bills/{b['id']}/parties", json={
+        "patient_id": second_patient["id"], "referring_doctor_id": None,
+        "patient_name": "Mina Sen", "patient_age": "32 Y", "patient_gender": "female",
+        "patient_mobile": "9888812345", "guardian_name": "Rita Sen", "patient_address": "Kolkata",
+        "referring_doctor_name": "Dr. N. Ray",
+    })
+    assert details.status_code == 200, details.text
+    changed = details.json()
+    assert (changed["patient_name"], changed["patient_age"], changed["patient_gender"]) == ("Mina Sen", "32 Y", "female")
+    assert (changed["patient_mobile"], changed["guardian_name"], changed["patient_address"]) == ("+919888812345", "Rita Sen", "Kolkata")
+    assert changed["referring_doctor_name"] == "Dr. N. Ray"
+    assert owner.get(f"/api/patients/{second_patient['id']}").json()["name"] == "Mina Dey"
+
     forbidden = front.put(f"/api/bills/{b['id']}/parties", json={"patient_id": first_patient["id"]})
     assert forbidden.status_code == 403
     missing_doctor = owner.put(f"/api/bills/{b['id']}/parties", json={"patient_id": first_patient["id"],
