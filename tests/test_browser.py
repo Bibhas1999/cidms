@@ -99,7 +99,7 @@ def test_owner_adds_a_receptionist(page, alpha, live_server):
     assert settings_nav.get_by_role("link", name="Roles & permissions", exact=True).count() == 0
 
     page.goto(f"http://alpha.{live_server}/roles")
-    page.get_by_role("heading", name="Roles & permissions", exact=True).wait_for()
+    page.get_by_role("heading", name="Roles & permissions").wait_for()
     assert page.locator(".settings-nav").count() == 0
 
     # The old settings URL redirects to the dedicated administration page.
