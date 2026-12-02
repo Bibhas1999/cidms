@@ -2,17 +2,18 @@
   import DataTable from "../components/DataTable.svelte";
   import DateRange from "../components/DateRange.svelte";
   import ExportMenu from "../components/ExportMenu.svelte";
-  import Icon from "../components/Icon.svelte";
+  import FilterBar from "../components/FilterBar.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import StatCard from "../components/StatCard.svelte";
   import { get } from "../lib/api";
-  import { thisMonth } from "../lib/dates";
-  import { dateTime, longDate, rupees } from "../lib/format";
+  import { PAYMENT_MODES } from "../lib/bill-types";
+  import { rangeLabel, thisMonth } from "../lib/dates";
+  import { count, dateTime, longDate, rupees } from "../lib/format";
   import { router, setQuery } from "../lib/router.svelte";
 
   type Entry = { id: string; invoice_id: string; invoice_no: string; bill_date: string; patient_name: string;
     amount: string; mode: string; reference: string | null; received_at: string; received_on: string; received_by_name: string };
-  type Collection = { total: number; amount: string; page: number; size: number; items: Entry[] };
+  type Collection = { total: number; amount: string; summary_total: number; summary_amount: string; page: number; size: number; items: Entry[] };
   let data = $state<Collection | null>(null);
   let error = $state("");
   let loading = $state(true);
@@ -23,13 +24,20 @@
   const allTime = $derived(q.get("from") === "all");
   const from = $derived(allTime ? "" : q.get("from") ?? month.from);
   const to = $derived(allTime ? "" : q.get("to") ?? (q.has("from") ? "" : month.to));
+  const search = $derived(q.get("search") ?? "");
+  const mode = $derived(q.get("mode") ?? "");
   const page = $derived(Number(q.get("page") ?? 1) || 1);
   const size = 25;
-  const query = $derived({ from: allTime ? undefined : from, to: allTime ? undefined : to, page, size });
-  const exportQuery = $derived({ from: allTime ? undefined : from, to: allTime ? undefined : to, all: allTime || undefined });
+  const filters = $derived({
+    from: allTime ? undefined : from, to: allTime ? undefined : to, search: search || undefined, mode: mode || undefined,
+  });
+  const query = $derived({ ...filters, page, size });
+  const exportQuery = $derived({ ...filters, all: allTime || undefined });
 
   const setRange = (f: string, t: string) => setQuery(!f && !t ? { from: "all", to: null, page: null }
     : f === month.from && t === month.to ? { from: null, to: null, page: null } : { from: f, to: t, page: null });
+  const setFilter = (values: Record<string, string | null>) => setQuery({ ...values, page: null });
+  const filtered = $derived(!!search || !!mode);
 
   $effect(() => {
     const ctrl = new AbortController();
@@ -45,23 +53,35 @@
 
 <PageHeader eyebrow="Front desk" title="Collection" description="Dues received against bills from earlier dates.">
   {#snippet actions()}
-    <button class="btn btn-outline no-print" type="button" disabled={!data || data.total === 0 || loading} onclick={() => window.print()}><Icon name="printer" /> Print</button>
-    <span class="no-print"><ExportMenu path="/api/collection/export" kind="report" query={exportQuery} label="Export" disabled={!data || data.total === 0 || loading} /></span>
+    <DateRange id="collection" {from} {to} anyLabel="All time" compact onchange={setRange} />
   {/snippet}
 </PageHeader>
 
-<div class="collection-toolbar no-print">
-  <DateRange id="collection" {from} {to} anyLabel="All time" compact onchange={setRange} />
+<div class="stat-row" aria-live="polite">
+  <StatCard label="Dues collected" value={rupees(data?.summary_amount ?? 0)} note={rangeLabel(from, to)} icon="wallet" loading={!data} />
+  <StatCard label="Payments" value={count(data?.summary_total ?? 0)} note="Against bills from earlier dates" icon="receipt" loading={!data} />
 </div>
 
-<div class="collection-stats">
-  <StatCard label="Dues collected" value={rupees(data?.amount ?? 0)} note={`${data?.total ?? 0} payments · ${from && to ? `${longDate(from)} – ${longDate(to)}` : "All dates"}`} icon="wallet" />
-</div>
-
-<section class="card">
+<section class="card" aria-label="Collected dues">
+  <FilterBar placeholder="Patient name, mobile or bill number…" searchLabel="Search collected dues" moreKeys={["mode"]}
+             labels={{ mode: "Payment method" }} noun="collected payments">
+    {#snippet more()}
+      <div class="field">
+        <label class="label" for="collection-mode">Payment method</label>
+        <select id="collection-mode" class="select" value={mode} onchange={(e) => setFilter({ mode: e.currentTarget.value })}>
+          <option value="">Any method</option>
+          {#each PAYMENT_MODES as [value, label] (value)}<option value={value}>{label}</option>{/each}
+        </select>
+      </div>
+    {/snippet}
+    {#snippet actions()}
+      <ExportMenu path="/api/collection/export" kind="report" query={exportQuery} label="Export" disabled={!data || data.total === 0 || loading} />
+    {/snippet}
+  </FilterBar>
   <DataTable label="Collected dues" rows={data?.items ?? []} {loading} {error} onretry={() => reload++}
     page={data ? { page: data.page, size: data.size, total: data.total } : null}
-    rowHref={(entry) => `/bills/${entry.invoice_id}`} empty={{ icon: "wallet", title: "No dues collected in this date range." }}
+    rowHref={(entry) => `/bills/${entry.invoice_id}`}
+    empty={{ icon: "wallet", title: filtered ? "No collected dues match these filters." : "No dues collected in this date range." }}
     columns={[
       { key: "bill", label: "Bill", value: (entry) => entry.invoice_no, class: "cell-title", mobile: "title" },
       { key: "patient", label: "Patient", value: (entry) => entry.patient_name },
@@ -73,16 +93,3 @@
       { key: "by", label: "Received by", value: (entry) => entry.received_by_name },
     ]} />
 </section>
-
-<style>
-  .collection-toolbar { margin-bottom: 16px; }
-  .collection-stats { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
-  .collection-stats :global(.stat-card) { display: inline-flex; flex: 0 1 320px; }
-  @media print {
-    .collection-toolbar { display: none; }
-    :global(.no-print) { display: none !important; }
-  }
-  @media (max-width: 640px) {
-    .collection-stats :global(.stat-card) { flex-basis: 100%; }
-  }
-</style>

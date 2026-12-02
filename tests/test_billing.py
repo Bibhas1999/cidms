@@ -117,6 +117,21 @@ def test_holding_a_bill_clears_its_discount_and_makes_the_full_subtotal_due(cent
     assert money(made_held["total"]) == money(made_held["due"]) == Decimal("600.00")
 
 
+def test_payment_history_keeps_each_payment_once_when_a_bill_is_held(centre):
+    front, owner, tests = centre["front"], centre["owner"], centre["tests"]
+    created = bill(front, tests, ["CBC"], payments=[{"mode": "cash", "amount": "100"}]).json()
+    original_id = created["payments"][0]["id"]
+
+    held = owner.post(f"/api/bills/{created['id']}/hold", json={"reason": "Correct the bill"}).json()
+    assert held["held_at"] and money(held["paid"]) == 0
+    assert [payment["id"] for payment in held["payments"]] == [original_id]
+
+    owner.post(f"/api/bills/{created['id']}/confirm")
+    after_new_payment = front.post(f"/api/bills/{created['id']}/payments", json={"mode": "upi", "amount": "50"}).json()
+    assert [payment["id"] for payment in after_new_payment["payments"]].count(original_id) == 1
+    assert len(after_new_payment["payments"]) == 2
+
+
 def test_cannot_take_more_than_the_bill(centre):
     r = bill(centre["front"], centre["tests"], ["CBC"], payments=[{"mode": "cash", "amount": "200"}, {"mode": "upi", "amount": "100", "reference": "UPI123"}])
     assert r.status_code == 422 and r.json()["field"] == "payments"

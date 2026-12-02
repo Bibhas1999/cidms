@@ -50,7 +50,7 @@ from app.schemas_billing import (
 )
 from app.services import bill_links
 from app.services.audit import AuditService
-from app.services.billing import BillFilters, BillingService, OverviewService, default_worklist_window
+from app.services.billing import BillFilters, BillingService, OverviewService, default_worklist_window, invoice_search
 from app.services.catalogue import CatalogueService
 from app.services.patients import PatientService
 
@@ -81,20 +81,31 @@ def collection_today(db: Session = DB, current: CurrentUser = Depends(collect_pa
 @router.get("/collection")
 def collection_history(
     date_from: date | None = Query(None, alias="from"), date_to: date | None = Query(None, alias="to"),
+    search: str = Query("", max_length=100), mode: str = Query("", pattern="^(|cash|upi|card|bank|other)$"),
     page: int = Query(1, ge=1, le=100_000), size: int = Query(25, ge=1, le=100),
     db: Session = DB, current: CurrentUser = Depends(collect_payments),
 ):
-    """Payments received against bills dated before the payment date, in the selected received-date range."""
+    """Payments received against older bills, filterable by received date, patient/bill search and payment mode."""
     if date_from and date_to and date_from > date_to:
         raise Invalid("The start date must be before the end date.")
-    conditions = [
+    date_conditions = [
         Payment.tenant_id == current.user.tenant_id, Payment.kind == "payment",
         Invoice.bill_date < Payment.received_on, Invoice.status != "cancelled",
     ]
     if date_from:
-        conditions.append(Payment.received_on >= date_from)
+        date_conditions.append(Payment.received_on >= date_from)
     if date_to:
-        conditions.append(Payment.received_on <= date_to)
+        date_conditions.append(Payment.received_on <= date_to)
+    conditions = list(date_conditions)
+    if mode:
+        conditions.append(Payment.mode == mode)
+    search_match = invoice_search(search)
+    if search_match is not None:
+        conditions.append(search_match)
+    summary_total, summary_amount = db.execute(
+        select(func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0))
+        .join(Invoice, Invoice.id == Payment.invoice_id).where(*date_conditions)
+    ).one()
     total, amount = db.execute(
         select(func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0))
         .join(Invoice, Invoice.id == Payment.invoice_id).where(*conditions)
@@ -104,7 +115,8 @@ def collection_history(
         .order_by(Payment.received_at.desc()).offset((page - 1) * size).limit(size)
     ).all()
     return {
-        "total": total, "amount": amount, "page": page, "size": size,
+        "total": total, "amount": amount, "summary_total": summary_total, "summary_amount": summary_amount,
+        "page": page, "size": size,
         "items": [{"id": payment.id, "invoice_id": invoice.id, "invoice_no": invoice.invoice_no,
                    "bill_date": invoice.bill_date, "patient_name": invoice.patient_name, "amount": payment.amount,
                    "mode": payment.mode, "reference": payment.reference, "received_at": payment.received_at,

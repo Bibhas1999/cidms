@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from sqlalchemy import Date, and_, case, func, or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.errors import Conflict, Forbidden, Invalid, NotFound
 from app.core.money import ZERO, financial_year, local_date, local_today, q2, rupees
@@ -36,6 +37,22 @@ ITEM_FLOW = {  # which progress changes staff may make by hand (signing a test r
     "reported": {"billed", "scanned", "delivered"},   # back to pending only while no signed report exists
     "delivered": {"billed", "scanned", "reported"},
 }
+
+
+def invoice_search(search: str) -> ColumnElement[bool] | None:
+    """Match the bills-list search fields: patient name, mobile or bill number."""
+    s = search.strip()
+    if not s:
+        return None
+    digits = "".join(ch for ch in s if ch.isdigit())
+    conditions = [func.lower(Invoice.patient_name).like(contains(s), escape="\\"), func.lower(Invoice.invoice_no) == s.lower()]
+    if s.isdigit() and len(s) <= 9:
+        conditions.append(Invoice.invoice_no.like(f"%/{int(s):06d}"))
+    if digits and len(digits) >= 4:
+        conditions.append(Invoice.patient_mobile.like(f"%{digits}%"))
+    if digits.isdigit() and len(digits) <= 7 and digits == s:
+        conditions.append(Invoice.legacy_no == int(digits))
+    return or_(*conditions)
 
 
 def compute_discount(subtotal: Decimal, discount_type: str, value: Decimal) -> Decimal:
@@ -110,17 +127,9 @@ class BillingService:
         """Bills matching the filters (a SELECT, not run): shared by the bills list, the dashboard and exports."""
         q = select(Invoice).where(Invoice.tenant_id == self.tenant_id)
         s = f.search.strip()
-        if s:
-            digits = "".join(ch for ch in s if ch.isdigit())
-            conditions = [func.lower(Invoice.patient_name).like(contains(s), escape="\\"),
-                          func.lower(Invoice.invoice_no) == s.lower()]
-            if s.isdigit() and len(s) <= 9:
-                conditions.append(Invoice.invoice_no.like(f"%/{int(s):06d}"))  # "123" finds .../000123 in any year
-            if digits and len(digits) >= 4:
-                conditions.append(Invoice.patient_mobile.like(f"%{digits}%"))
-            if digits.isdigit() and len(digits) <= 7 and digits == s:
-                conditions.append(Invoice.legacy_no == int(digits))
-            q = q.where(or_(*conditions))
+        search_match = invoice_search(s)
+        if search_match is not None:
+            q = q.where(search_match)
         if f.date_from:
             q = q.where(Invoice.bill_date >= f.date_from)
         if f.date_to:

@@ -34,6 +34,7 @@ export interface PaymentRow {
 }
 
 export interface Bill extends BillSummary {
+  held_at?: string | null;
   patient_age: string;
   patient_date_of_birth: string | null;
   patient_gender: string;

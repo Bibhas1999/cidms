@@ -49,6 +49,7 @@
   const fullyPaid = $derived(!!bill && Number(bill.total) > 0 && due <= 0);
   const editable = $derived(live && bill?.status === "on_hold" && !fullyPaid);
   const pay = $derived(bill ? paymentState(bill) : null);
+  const paymentApplied = (receivedAt: string) => !bill?.held_at || Date.parse(receivedAt) > Date.parse(bill.held_at);
   const canEditParties = $derived(session.can("billing.edit") || session.can("patients.manage") || session.can("billing.create"));
 
   let patientEditOpen = $state(false);
@@ -332,18 +333,23 @@
 
       <section class="card" aria-labelledby="pay-title">
         <div class="card-header"><div><h2 class="card-title" id="pay-title">Payments</h2>
-          <p class="card-description">Every amount received or given back. Nothing here is ever changed or removed.</p></div></div>
+          <p class="card-description">Every amount received or given back. Nothing here is ever changed or removed.</p>
+          {#if bill.held_at}<p class="card-description">Receipts before the last hold remain in the log but no longer reduce the current due.</p>{/if}
+        </div></div>
         <div class="card-flush">
           {#if bill.payments.length}
             <div class="table-wrap"><table class="table" style="min-width: 0">
-              <thead><tr><th>When</th><th>How</th><th>Received by</th><th class="num">Amount</th></tr></thead>
+              <thead><tr><th>When</th><th>How</th><th>Received by</th><th>Balance status</th><th class="num">Amount</th></tr></thead>
               <tbody>
                 {#each bill.payments as p (p.id)}
+                  {@const applied = paymentApplied(p.received_at)}
                   <tr>
                     <td class="text-sm nowrap">{dateTime(p.received_at)}</td>
                     <td><div class="row" style="gap: 8px">{#if p.kind === "refund"}<span class="badge badge-destructive badge-plain">Refund</span>{/if}<span>{modeLabel(p.mode)}</span></div>
-                      {#if p.reference || p.note}<div class="cell-sub">{[p.reference, p.note].filter(Boolean).join(" · ")}</div>{/if}</td>
+                      {#if p.reference || p.note}<div class="cell-sub">{[p.reference, p.note].filter(Boolean).join(" · ")}</div>{/if}
+                    </td>
                     <td class="text-sm">{p.received_by_name || "—"}</td>
+                    <td><span class="badge {applied ? 'badge-success' : 'badge-warning'}">{applied ? "Applied to balance" : "Excluded by hold"}</span></td>
                     <td class="num money {p.kind === 'refund' ? 'money-due' : ''}">{p.kind === "refund" ? "− " : ""}{rupees(p.amount)}</td>
                   </tr>
                 {/each}

@@ -358,6 +358,7 @@ class BillPage(Page[BillSummaryOut]):
 
 
 class BillOut(BillSummaryOut):
+    held_at: datetime | None
     patient_age: str
     patient_date_of_birth: date | None
     patient_gender: str

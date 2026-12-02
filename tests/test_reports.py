@@ -205,6 +205,32 @@ def test_a_search_stays_within_the_dates_given(centre, books):
     assert [b["invoice_no"] for b in owner.get("/api/bills", params={"search": old}).json()["items"]] == [old]
 
 
+def test_collected_dues_search_mode_and_export_match(centre, books):
+    front = centre["front"]
+    invoice_no = books["c"]["invoice_no"]
+    received_today = {"from": TODAY.isoformat(), "to": TODAY.isoformat()}
+
+    by_bill = front.get("/api/collection", params={**received_today, "search": invoice_no})
+    assert by_bill.status_code == 200, by_bill.text
+    result = by_bill.json()
+    assert result["total"] == 1 and money(result["amount"]) == Decimal("100.00")
+    assert result["summary_total"] == 1 and money(result["summary_amount"]) == Decimal("100.00")
+    assert result["items"][0]["invoice_no"] == invoice_no
+
+    by_mobile = front.get("/api/collection", params={**received_today, "search": "1234"})
+    assert [r["invoice_no"] for r in by_mobile.json()["items"]] == [invoice_no]
+    wrong_mode = front.get("/api/collection", params={**received_today, "search": invoice_no, "mode": "upi"}).json()
+    assert wrong_mode["total"] == 0 and money(wrong_mode["amount"]) == 0
+    assert wrong_mode["summary_total"] == 1 and money(wrong_mode["summary_amount"]) == Decimal("100.00")
+
+    exported = front.get("/api/collection/export", params={
+        **received_today, "search": invoice_no, "mode": "cash", "format": "xlsx",
+    })
+    assert exported.status_code == 200, exported.text
+    ws = load_workbook(io.BytesIO(exported.content)).active
+    assert invoice_no in {cell.value for row in ws.iter_rows() for cell in row}
+
+
 def test_bills_export_matches_the_list_and_is_logged(centre, books):
     front, owner = centre["front"], centre["owner"]
     params = {"from": (TODAY - timedelta(days=60)).isoformat(), "to": TODAY.isoformat()}

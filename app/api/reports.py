@@ -45,12 +45,13 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 @router.get("/api/collection/export")
 def export_collected_dues(
     date_from: date | None = Query(None, alias="from"), date_to: date | None = Query(None, alias="to"),
+    search: str = Query("", max_length=100), mode: str = Query("", pattern="^(|cash|upi|card|bank|other)$"),
     all_time: bool = Query(False, alias="all"), format: str = Query("xlsx", pattern="^(xlsx|pdf)$"),
     db: Session = DB, current: CurrentUser = Depends(collect_payments),
 ):
-    """Export the collected-dues list using its received-date filter."""
+    """Export the collected-dues list using its date, search and payment-mode filters."""
     reports = ReportService(db, current)
-    params = ReportParams(date_from=date_from, date_to=date_to, all_time=all_time, dues_only=True)
+    params = ReportParams(date_from=date_from, date_to=date_to, all_time=all_time, mode=mode, search=search, dues_only=True)
     if params.all_time:
         params.date_from = db.scalar(select(func.min(Invoice.bill_date)).where(Invoice.tenant_id == current.user.tenant_id)) or local_today()
         params.date_to = local_today()
