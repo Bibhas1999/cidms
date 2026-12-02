@@ -11,7 +11,7 @@
   import { get } from "../lib/api";
   import { confirmDialog } from "../lib/confirm.svelte";
   import { BILL_STATUS, paymentState, type BillPage } from "../lib/bill-types";
-  import { rangeLabel, thisMonth } from "../lib/dates";
+  import { rangeLabel, todayRange } from "../lib/dates";
   import { count, date, dateTime, rupees, rupeesShort } from "../lib/format";
   import { navigate, router, setQuery } from "../lib/router.svelte";
   import { session } from "../lib/session.svelte";
@@ -30,8 +30,8 @@
   const business = !platform && session.can("analytics.view");
 
   // ---------- one period for the whole page, kept in the address (?from=&to=) ----------
-  // Nothing in the address = this month (the 1st to today); ?from=all = all time.
-  const period = thisMonth();
+  // Nothing in the address = today; ?from=all = all time.
+  const period = todayRange();
   const allPicked = $derived(router.query.get("from") === "all");
   const from = $derived(allPicked ? "" : router.query.get("from") ?? period.from);
   const to = $derived(allPicked ? "" : router.query.get("to") ?? (router.query.has("from") ? "" : period.to));
@@ -41,7 +41,7 @@
   const oneDay = $derived(!!from && from === to);
   const setRange = (f: string, t: string) =>
     setQuery(!f && !t ? { from: "all", to: null } : f === period.from && t === period.to ? { from: null, to: null } : { from: f, to: t });
-  // Links to the lists keep this period (lists open on this month by default, so "all time" is said explicitly).
+  // Links to the lists keep this period (lists open on today by default, so "all time" is said explicitly).
   const bq = $derived(allTime ? "&from=all" : `${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}`);
 
   let data = $state<Overview | null>(null);

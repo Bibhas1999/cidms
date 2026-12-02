@@ -6,6 +6,7 @@
   import Pagination from "../components/Pagination.svelte";
   import { get, post } from "../lib/api";
   import { confirmDialog } from "../lib/confirm.svelte";
+  import { todayISO } from "../lib/dates";
   import { date, dateTime, rupees } from "../lib/format";
   import { router, setQuery } from "../lib/router.svelte";
   import { session } from "../lib/session.svelte";
@@ -24,17 +25,15 @@
     billed: ["badge-info", "Waiting"], scanned: ["badge-warning", "Scanned"], reported: ["badge-navy", "Reported"], delivered: ["badge-success", "Delivered"],
   };
 
-  // The server shows the last 7 days (Indian time) when no dates are given; the inputs show the same.
-  const istToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-  const weekAgo = (() => { const d = new Date(`${istToday}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 6); return d.toISOString().slice(0, 10); })();
+  const istToday = todayISO();
 
   const SIZE = $derived(Math.min(100, Number(router.query.get("size")) || 50));
   const tab = $derived(TABS.find((t) => t.key === router.query.get("tab")) ?? TABS[0]);
   const page = $derived(Number(router.query.get("page") ?? 1) || 1);
   const search = $derived(router.query.get("search") ?? "");
   const department = $derived(router.query.get("department") ?? "");
-  const from = $derived(router.query.get("from") ?? "");
-  const to = $derived(router.query.get("to") ?? "");
+  const from = $derived(router.query.get("from") ?? istToday);
+  const to = $derived(router.query.get("to") ?? istToday);
   const canUpdate = $derived(session.can("worklist.update"));
 
   let data = $state<Page<WorklistRow> | null>(null);
@@ -69,12 +68,6 @@
   function onSearch() {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => setQuery({ search: searchText.trim(), page: null }), 300);
-  }
-
-  function setDate(key: "from" | "to", value: string) {
-    // Changing one end fixes the other at what's shown, so the range doesn't jump back to the default.
-    const other = key === "from" ? { to: to || istToday } : { from: from || weekAgo };
-    setQuery({ [key]: value, ...other, page: null });
   }
 
   const canReport = $derived(session.can("reports.write") || session.can("reports.sign"));
@@ -150,7 +143,7 @@
       <option value="">All departments</option>
       {#each departments as d (d.id)}<option value={d.id}>{d.name}{d.is_active ? "" : " (switched off)"}</option>{/each}
     </select>
-    <DateRange id="worklist" from={from || weekAgo} to={to || istToday}
+    <DateRange id="worklist" {from} {to}
                onchange={(f, t) => setQuery({ from: f || null, to: t || null, page: null })} />
   </div>
 

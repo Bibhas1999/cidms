@@ -63,7 +63,6 @@
   let reload = $state(0);
 
   const today = todayISO();
-  const monthStart = today.slice(0, 8) + "01";
 
   const name = $derived(params.name || (catalogue.some((r) => r.name === "collection") ? "collection" : catalogue[0]?.name ?? "collection"));
   const meta = $derived(catalogue.find((r) => r.name === name));
@@ -71,9 +70,9 @@
   const f = $derived(meta?.filters ?? []);
   const usesDates = $derived(f.includes("range") || f.includes("range_optional"));
   const optionalDates = $derived(f.includes("range_optional"));
-  // "all" = every date. Otherwise this month by default, for every report.
+  // "all" = every date. Otherwise today by default, for every report.
   const allTime = $derived(q.get("from") === "all");
-  const from = $derived(allTime ? "" : q.get("from") ?? monthStart);
+  const from = $derived(allTime ? "" : q.get("from") ?? today);
   const to = $derived(allTime ? "" : q.get("to") ?? today);
   const group = $derived(GROUP_BY.some((g) => g.id === q.get("group")) ? q.get("group")! : "day");
   const mode = $derived(q.get("mode") ?? "");

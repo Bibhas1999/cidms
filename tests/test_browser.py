@@ -118,6 +118,37 @@ def test_owner_adds_a_receptionist(page, alpha, live_server):
     assert page.errors == []
 
 
+def test_date_filters_default_to_today(page, alpha, live_server):
+    make_user(alpha, "owner@alpha.in", ["owner"])
+    page.goto(f"http://alpha.{live_server}/login")
+    page.get_by_label("Email").fill("owner@alpha.in")
+    page.get_by_label("Password", exact=True).fill("Test-password-1")
+    page.get_by_role("button", name="Sign in").click()
+    page.wait_for_url(f"http://alpha.{live_server}/")
+
+    for path, selector in (
+        ("/", "#dash-duration"),
+        ("/bills", "#bills-duration"),
+        ("/collection", "#collection-duration"),
+        ("/analytics", "#an-duration"),
+        ("/test-reports", "#rep-dash-duration"),
+        ("/test-reports/queue", "#rq-duration"),
+        ("/reports/collection", "#rep-duration"),
+    ):
+        page.goto(f"http://alpha.{live_server}{path}")
+        duration = page.locator(selector)
+        duration.wait_for(state="visible")
+        assert duration.input_value() == "today", path
+
+    if page.get_by_role("link", name="Investigation Report", exact=True).count():
+        page.goto(f"http://alpha.{live_server}/worklist")
+        duration = page.locator("#worklist-duration")
+        duration.wait_for(state="visible")
+        assert duration.input_value() == "today"
+
+    assert page.errors == []
+
+
 def test_a_screen_that_crashes_shows_a_fallback_and_reports_it(page, alpha, live_server):
     make_user(alpha, "owner@alpha.in", ["owner"])
     reports: list[str] = []

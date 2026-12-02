@@ -7,7 +7,7 @@
   import StatCard from "../components/StatCard.svelte";
   import { get } from "../lib/api";
   import { PAYMENT_MODES } from "../lib/bill-types";
-  import { rangeLabel, thisMonth } from "../lib/dates";
+  import { rangeLabel, todayRange } from "../lib/dates";
   import { count, dateTime, longDate, rupees } from "../lib/format";
   import { router, setQuery } from "../lib/router.svelte";
 
@@ -20,10 +20,10 @@
   let reload = $state(0);
 
   const q = $derived(router.query);
-  const month = thisMonth();
+  const today = todayRange();
   const allTime = $derived(q.get("from") === "all");
-  const from = $derived(allTime ? "" : q.get("from") ?? month.from);
-  const to = $derived(allTime ? "" : q.get("to") ?? (q.has("from") ? "" : month.to));
+  const from = $derived(allTime ? "" : q.get("from") ?? today.from);
+  const to = $derived(allTime ? "" : q.get("to") ?? (q.has("from") ? "" : today.to));
   const search = $derived(q.get("search") ?? "");
   const mode = $derived(q.get("mode") ?? "");
   const page = $derived(Number(q.get("page") ?? 1) || 1);
@@ -35,7 +35,7 @@
   const exportQuery = $derived({ ...filters, all: allTime || undefined });
 
   const setRange = (f: string, t: string) => setQuery(!f && !t ? { from: "all", to: null, page: null }
-    : f === month.from && t === month.to ? { from: null, to: null, page: null } : { from: f, to: t, page: null });
+    : f === today.from && t === today.to ? { from: null, to: null, page: null } : { from: f, to: t, page: null });
   const setFilter = (values: Record<string, string | null>) => setQuery({ ...values, page: null });
   const filtered = $derived(!!search || !!mode);
 

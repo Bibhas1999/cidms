@@ -5,7 +5,7 @@
   import PageHeader from "../../components/PageHeader.svelte";
   import type { RowAction } from "../../components/RowMenu.svelte";
   import { get } from "../../lib/api";
-  import { thisMonth } from "../../lib/dates";
+  import { todayRange } from "../../lib/dates";
   import { date, dateTime } from "../../lib/format";
   import { REPORT_STATUS, type ReportRow } from "../../lib/report-types";
   import { router, setQuery } from "../../lib/router.svelte";
@@ -26,11 +26,11 @@
   const page = $derived(Number(router.query.get("page") ?? 1) || 1);
   const search = $derived(router.query.get("search") ?? "");
   const department = $derived(router.query.get("department") ?? "");
-  // Nothing in the address = this month (the default everywhere); ?from=all = any bill date.
-  const month = thisMonth();
+  // Nothing in the address = today; ?from=all = any bill date.
+  const today = todayRange();
   const allPicked = $derived(router.query.get("from") === "all");
-  const from = $derived(allPicked ? "" : router.query.get("from") ?? month.from);
-  const to = $derived(allPicked ? "" : router.query.get("to") ?? (router.query.has("from") ? "" : month.to));
+  const from = $derived(allPicked ? "" : router.query.get("from") ?? today.from);
+  const to = $derived(allPicked ? "" : router.query.get("to") ?? (router.query.has("from") ? "" : today.to));
 
   let data = $state<Page<ReportRow> | null>(null);
   let loadError = $state("");
@@ -93,7 +93,7 @@
       {#each departments as d (d.id)}<option value={d.id}>{d.name}</option>{/each}
     </select>
     <DateRange id="rq" {from} {to} anyLabel="Any bill date"
-               onchange={(f, t) => setQuery(!f && !t ? { from: "all", to: null, page: null } : f === month.from && t === month.to ? { from: null, to: null, page: null } : { from: f, to: t, page: null })} />
+               onchange={(f, t) => setQuery(!f && !t ? { from: "all", to: null, page: null } : f === today.from && t === today.to ? { from: null, to: null, page: null } : { from: f, to: t, page: null })} />
   </div>
 
   <DataTable label="Reports" rows={data?.items ?? []} rowKey={(r) => r.item_id} {loading} error={loadError} onretry={() => reload++} page={data}

@@ -26,8 +26,8 @@ export function datePresets(anyLabel = "Any time"): Preset[] {
     { key: "today", label: "Today", from: today, to: today },
     { key: "yesterday", label: "Yesterday", from: shiftDays(today, -1), to: shiftDays(today, -1) },
     { key: "7d", label: "Last 7 days", from: shiftDays(today, -6), to: today },
-    // Checked (and listed) before "Last 30 days": on day 28-31 of a month, the two spans can be identical,
-    // and the default everywhere is "This month", so it must win that tie.
+    // On day one, Today matches This month; on day 30 of a 30-day month, This month matches Last 30 days.
+    // Keep the shorter/specific label first in each case.
     { key: "month", label: "This month", from: firstOfMonth(today), to: today },
     { key: "30d", label: "Last 30 days", from: shiftDays(today, -29), to: today },
     { key: "last-month", label: "Last month", from: firstOfMonth(lastMonthEnd), to: lastMonthEnd },
@@ -51,8 +51,8 @@ export function rangeLabel(from: string, to: string, anyLabel = "All time"): str
   return anyLabel;
 }
 
-/** The 1st of this month to today: the dashboard's default period. */
-export function thisMonth(): { from: string; to: string } {
+/** Today in the centre's calendar: the default period for date-filtered pages. */
+export function todayRange(): { from: string; to: string } {
   const today = todayISO();
-  return { from: `${today.slice(0, 8)}01`, to: today };
+  return { from: today, to: today };
 }

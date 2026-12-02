@@ -13,7 +13,7 @@
   import { get, post } from "../../lib/api";
   import { confirmDialog } from "../../lib/confirm.svelte";
   import { PAYMENT_MODES, type BillPage, type Doctor, type LabTest } from "../../lib/bill-types";
-  import { rangeLabel, thisMonth } from "../../lib/dates";
+  import { rangeLabel, todayRange } from "../../lib/dates";
   import { count, dateTime, longDate, rupees, timeOf } from "../../lib/format";
   import { formatPhone } from "../../lib/phone";
   import { navigate, router, setQuery } from "../../lib/router.svelte";
@@ -33,13 +33,13 @@
   const PAGE_SIZE = 100;
   const SIZE = $derived(dues ? PAGE_SIZE : Math.min(100, Number(q.get("size")) || 25));
   const page = $derived(Number(q.get("page") ?? 1) || 1);
-  // Nothing in the address = this month (owner's default everywhere); ?from=all = every date.
-  const month = thisMonth();
+  // Nothing in the address = today; ?from=all = every date.
+  const today = todayRange();
   const allPicked = $derived(q.get("from") === "all");
-  const from = $derived(allPicked ? "" : q.get("from") ?? month.from);
-  const to = $derived(allPicked ? "" : q.get("to") ?? (q.has("from") ? "" : month.to));
+  const from = $derived(allPicked ? "" : q.get("from") ?? today.from);
+  const to = $derived(allPicked ? "" : q.get("to") ?? (q.has("from") ? "" : today.to));
   const setDates = (f: string, t: string) =>
-    set(!f && !t ? { from: "all", to: null } : f === month.from && t === month.to ? { from: null, to: null } : { from: f, to: t });
+    set(!f && !t ? { from: "all", to: null } : f === today.from && t === today.to ? { from: null, to: null } : { from: f, to: t });
   // Older links used ?due=true for "only with dues".
   const payment = $derived(dues ? "due" : q.get("payment") ?? (q.get("due") === "true" ? "due" : ""));
   const sort = $derived(q.get("sort") ?? (dues ? "oldest" : "newest"));

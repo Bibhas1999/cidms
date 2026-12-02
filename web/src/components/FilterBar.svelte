@@ -21,8 +21,8 @@
   // Searching while filters are on (as in the Sandhata Registry): when typing pauses, a dialog names the filters in
   // use and asks "Clear filters and search all" or "Search within filters" — once per search.
   // labels       names for the address keys in that message ({ department_id: "Department" }); others are tidied keys
-  // alsoApplied  filters in effect that aren't in the address (e.g. the default "This month")
-  // clearValues  what "clear" sets as well (e.g. { from: "all" } where no dates means this month)
+  // alsoApplied  filters in effect that aren't in the address (e.g. the default "Today")
+  // clearValues  extra address values "clear" should set
   // notFilters   keys that aren't filters (e.g. "sort")
   let { search = true, searchKey = "search", placeholder = "Search…", searchLabel = "Search", searchTip = "", inline, more,
         moreKeys = [], inlineKeys = [], actions, onclear, moreTitle = "Filters", labels = {}, alsoApplied = [], clearValues = {},
@@ -47,7 +47,7 @@
   const tidy = (k: string) => { const t = k.replace(/_id$/, "").replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
   const filterKeys = $derived([...inlineKeys, ...moreKeys].filter((k) => !flat([k]).some((x) => notFilters.includes(x))));
   /** The filters in effect: a group (["from","to"]) counts once. `keys` is missing for an alsoApplied entry
-      (e.g. the default "This month"), which isn't a specific address key to clear, so its chip has no ×. */
+      (e.g. the default "Today"), which isn't a specific address key to clear, so its chip has no ×. */
   const formatValue = (key: string, value: string) => {
     const v = value.trim();
     if (!v) return "";

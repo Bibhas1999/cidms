@@ -11,7 +11,7 @@
   import PageHeader from "../components/PageHeader.svelte";
   import { get } from "../lib/api";
   import { exact, full, hourLabel, MODE_COLORS, MODE_LABELS, MODE_ORDER, num, short, type Series, type Unit } from "../lib/chart";
-  import { rangeLabel, thisMonth } from "../lib/dates";
+  import { rangeLabel, todayRange } from "../lib/dates";
   import { count, date, rupees } from "../lib/format";
   import { router, setQuery } from "../lib/router.svelte";
   import { tooltip } from "../lib/tooltip";
@@ -24,18 +24,18 @@
   type Data = Record<string, any>;
 
   // ---------- filters, kept in the address ----------
-  const year = thisMonth(); // the default period: this month
+  const period = todayRange();
   const q = $derived(router.query);
   const allPicked = $derived(q.get("from") === "all");
-  const from = $derived(allPicked ? "" : q.get("from") ?? year.from);
-  const to = $derived(allPicked ? "" : q.get("to") ?? (q.has("from") ? "" : year.to));
+  const from = $derived(allPicked ? "" : q.get("from") ?? period.from);
+  const to = $derived(allPicked ? "" : q.get("to") ?? (q.has("from") ? "" : period.to));
   const dept = $derived(q.get("department") ?? "");
   const doctor = $derived(q.get("doctor") ?? "");
   const by = $derived(q.get("by") ?? "");
   const label = $derived(rangeLabel(from, to));
   const filtered = $derived(!!(dept || doctor || by));
   const setRange = (f: string, t: string) =>
-    setQuery(!f && !t ? { from: "all", to: null } : f === year.from && t === year.to ? { from: null, to: null } : { from: f, to: t });
+    setQuery(!f && !t ? { from: "all", to: null } : f === period.from && t === period.to ? { from: null, to: null } : { from: f, to: t });
 
   let options = $state<{ departments: { id: string; name: string }[]; doctors: { id: string; name: string }[]; billers: { id: string; name: string }[] }>(
     { departments: [], doctors: [], billers: [] });
