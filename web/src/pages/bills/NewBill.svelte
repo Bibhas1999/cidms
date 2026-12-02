@@ -326,7 +326,8 @@
         items: lines.map((l, i) => ({
           id: `line-${i + 1}`, position: i + 1, test_id: l.test.id, test_name: l.test.name, department_name: l.test.department.name,
           is_imaging: !!l.test.test_type?.is_imaging, unit_price: Number(l.test.price).toFixed(2), quantity: l.quantity,
-          amount: (Number(l.test.price) * l.quantity).toFixed(2), status: "billed" as const, accession_no: "", status_changed_at: null,
+          amount: (Number(l.test.price) * l.quantity).toFixed(2), status: "billed" as const, report_status: "pending" as const,
+          accession_no: "", status_changed_at: null,
         })),
         payments: paying > 0 ? [{ id: "pay-1", kind: "payment" as const, amount: paying.toFixed(2), mode: payMode, reference: payRef, note: "",
                                   received_at: now, received_by_name: who }] : [],
