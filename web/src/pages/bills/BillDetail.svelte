@@ -267,7 +267,7 @@
   {#if !live}
     <div class="alert alert-destructive"><Icon name="alert" /><div><div class="alert-title">This bill is cancelled</div>{bill.cancel_reason}</div></div>
   {:else if bill.status === "on_hold"}
-    <div class="alert alert-warning"><Icon name="clock" /><div><div class="alert-title">This bill is on hold</div>It isn't counted as confirmed until someone confirms it.</div></div>
+    <div class="alert alert-warning"><Icon name="clock" /><div><div class="alert-title">This bill is on hold</div>It isn't counted as confirmed until someone confirms it.{#if bill.held_at} Put on hold: {dateTime(bill.held_at)}.{/if}</div></div>
   {/if}
 
   <div class="grid-3 items-start">
@@ -334,7 +334,7 @@
       <section class="card" aria-labelledby="pay-title">
         <div class="card-header"><div><h2 class="card-title" id="pay-title">Payments</h2>
           <p class="card-description">Every amount received or given back. Nothing here is ever changed or removed.</p>
-          {#if bill.held_at}<p class="card-description">Receipts before the last hold remain in the log but no longer reduce the current due.</p>{/if}
+          {#if bill.held_at}<p class="card-description">Last put on hold: {dateTime(bill.held_at)}. Receipts before that remain in the log but no longer reduce the current due.</p>{/if}
         </div></div>
         <div class="card-flush">
           {#if bill.payments.length}
