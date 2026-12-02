@@ -135,7 +135,7 @@
   function actionsFor(b: BillSummary): RowAction[] {
     const live = b.status !== "cancelled";
     if (holdList) return [
-      { label: "Edit bill", icon: "edit", href: `/bills/${b.id}?edit=1` },
+      { label: "Edit", icon: "edit", href: `/bills/${b.id}?edit=1` },
       { label: "Confirm bill", icon: "check", onclick: async () => {
         try { await post(`/api/bills/${b.id}/confirm`, {}); notify("The bill is confirmed."); reload++; }
         catch (e) { notifyError(e, { title: "Couldn't confirm the bill" }); }
@@ -159,8 +159,6 @@
         catch (e) { notifyError(e, { title: "Couldn't put the bill on hold" }); }
       } }] : []),
       ...(live && Number(b.due) > 0 ? [{ label: "Collect due", icon: "wallet", href: `/bills/${b.id}?collect=1`, hint: `${rupees(b.due)} still to pay` }] : []),
-      ...(live && b.status === "on_hold" && Number(b.due) > 0
-        ? [{ label: "Change tests", icon: "edit", href: `/bills/${b.id}?edit=1` }] : []),
       { label: "Patient's details", icon: "user", href: `/patients/${b.patient_id}` },
     ];
   }

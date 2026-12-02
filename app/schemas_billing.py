@@ -315,6 +315,7 @@ class BillLineOut(Out):
     quantity: int
     amount: Money
     status: str
+    report_status: str = "pending"
     accession_no: str
     status_changed_at: datetime | None
 

@@ -17,6 +17,7 @@ export interface BillLine {
   quantity: number;
   amount: string;
   status: "billed" | "scanned" | "reported" | "delivered" | "cancelled";
+  report_status: "pending" | "test_done" | "report_not_ready" | "report_ready" | "delivered" | "none";
   accession_no: string;
   status_changed_at: string | null;
 }
@@ -111,6 +112,15 @@ export const LINE_STATUS: Record<string, [string, string]> = {
   reported: ["badge-info", "Ready"],
   delivered: ["badge-success", "Delivered"],
   cancelled: ["badge-destructive", "Taken off"],
+};
+
+export const TEST_REPORT_STATUS: Record<string, [string, string]> = {
+  pending: ["badge-warning", "Pending"],
+  test_done: ["badge-navy", "Test done"],
+  report_not_ready: ["badge-warning", "Report not ready"],
+  report_ready: ["badge-info", "Report ready"],
+  delivered: ["badge-success", "Delivered"],
+  none: ["badge-destructive", "Taken off"],
 };
 
 export function paymentState(b: { total: string; paid: string; due: string; status: string }): [string, string] {
