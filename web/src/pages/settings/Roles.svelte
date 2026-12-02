@@ -1,8 +1,8 @@
 <script lang="ts">
-  // Settings > Roles & permissions: the built-in roles (read-only, can be copied) and the centre's own roles,
+  // Administration > Roles & permissions: the built-in roles (read-only, can be copied) and the centre's own roles,
   // what each can do, who has each one, and a side-by-side comparison. The server checks every rule; this page
   // mirrors them so people see why something is locked before they try it.
-  let { embedded = true }: { embedded?: boolean; params?: Record<string, string> } = $props();
+  let { embedded = false }: { embedded?: boolean; params?: Record<string, string> } = $props();
   import { z } from "zod";
   import Button from "../../components/Button.svelte";
   import Dialog from "../../components/Dialog.svelte";
@@ -241,7 +241,7 @@
 
   const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const countLabel = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
-  const PAGE_TIP = "A role is a set of permissions. Give people one or more roles in Staff. Built-in roles are kept up to date by CIDMS; copy one to make your own version.";
+  const PAGE_TIP = "A role is a set of permissions. Give people one or more roles in Center Staffs. Built-in roles are kept up to date by CIDMS; copy one to make your own version.";
 </script>
 
 {#snippet roleItem(r: RoleRow)}
@@ -261,7 +261,7 @@
   </li>
 {/snippet}
 
-<PageHeader compact={embedded} eyebrow="Settings" title="Roles & permissions" tip={PAGE_TIP}
+<PageHeader compact={embedded} eyebrow="Administration" title="Roles & permissions" tip={PAGE_TIP}
             description="What each role can see and do. Changes apply to everyone with the role on their next click.">
   {#snippet actions()}
     <Button variant={view === "compare" ? "secondary" : "outline"} icon="sheet" onclick={() => choose(selectedId, view === "compare" ? "edit" : "compare")}
@@ -349,7 +349,7 @@
             <div class="grow">
               <h2 class="card-title" id="role-title">
                 {isNew ? "New role" : selected?.name}
-                {#if selected?.is_builtin}<span class="badge badge-plain builtin-badge" use:tooltip={BUILTIN_TIP}><Icon name="lock" size="sm" /> Built-in</span>{/if}
+                {#if selected?.is_builtin}<span class="badge badge-plain builtin-badge" use:tooltip={BUILTIN_TIP}><Icon name="lock" size="sm" /><span>Built-in</span></span>{/if}
               </h2>
               {#if selected && !selected.is_builtin && selected.updated_at}
                 <p class="card-description">{selected.created_by_name ? `Made by ${selected.created_by_name}. ` : ""}Last changed {dateTime(selected.updated_at)}.</p>
@@ -444,12 +444,12 @@
           <section class="card" aria-labelledby="members-title">
             <div class="card-header"><div class="grow">
               <h2 class="card-title" id="members-title">Who has this role</h2>
-              <p class="card-description">{membersLoading ? "Loading…" : members.length ? countLabel(members.length) : "Nobody yet. Give people roles in Staff."}</p>
-            </div><div class="card-actions"><Button size="sm" href="/settings/staff" icon="users">Open Staff</Button></div></div>
+              <p class="card-description">{membersLoading ? "Loading…" : members.length ? countLabel(members.length) : "Nobody yet. Give people roles in Center Staffs."}</p>
+            </div><div class="card-actions"><Button size="sm" href="/staff" icon="users">Open Center Staffs</Button></div></div>
             {#if members.length}
               <ul class="members">
                 {#each members as m (m.id)}
-                  <li><a class="member" href="/settings/staff?search={encodeURIComponent(m.email)}" use:tooltip={`Open ${m.full_name} in Staff`}>
+                  <li><a class="member" href="/staff?search={encodeURIComponent(m.email)}" use:tooltip={`Open ${m.full_name} in Center Staffs`}>
                     {#if m.avatar_url}<img class="avatar avatar-sm" src={m.avatar_url} alt="" />{:else}<span class="avatar avatar-sm" aria-hidden="true">{initials(m.full_name)}</span>{/if}
                     <span class="grow member-text"><span class="cell-title">{m.full_name}</span><span class="cell-sub truncate">{m.email}</span></span>
                     {#if !m.is_active}<span class="badge badge-destructive" use:tooltip={"Deactivated: can't sign in"}>Deactivated</span>{/if}

@@ -5,7 +5,6 @@
   import { navigate, router, withNext } from "../../lib/router.svelte";
   import { session } from "../../lib/session.svelte";
   import Activity from "../Activity.svelte";
-  import Staff from "../Staff.svelte";
   import Appearance from "./Appearance.svelte";
   import ApiKeys from "./ApiKeys.svelte";
   import Backups from "./Backups.svelte";
@@ -13,10 +12,8 @@
   import Centre from "./Centre.svelte";
   import NotificationSettings from "./NotificationSettings.svelte";
   import Profile from "./Profile.svelte";
-  import Roles from "./Roles.svelte";
 
-  // Every setting in one place, opened from the profile menu: your own account first, then the centre's
-  // (for people allowed to change it). /settings/<section>; the old /staff and /activity addresses land here too.
+  // Personal and centre settings live here. Staff administration has its own pages.
   let { params = {} }: { params?: Record<string, string> } = $props();
 
   // A section is either a tab drawn here (`component`), or a plain link elsewhere (`href`) — Password goes to
@@ -32,10 +29,6 @@
     { id: "notifications", label: "Notifications", icon: "bell", group: "Your account", component: NotificationSettings, show: () => true },
     { id: "centre", label: session.can("settings.manage") ? "Centre details" : "Discount limit", icon: "building", group: "Centre", component: Centre,
       show: () => !session.isPlatform && (session.can("settings.manage") || session.can("billing.discount_limit.manage")) },
-    { id: "staff", label: session.isPlatform ? "Platform staff" : "Staff and roles", icon: "shield", group: session.isPlatform ? "Platform" : "Centre", component: Staff,
-      show: () => session.can(session.isPlatform ? "platform.staff.manage" : "staff.manage") },
-    { id: "roles", label: "Roles & permissions", icon: "shield", group: "Centre", component: Roles,
-      show: () => !session.isPlatform && session.can("roles.manage") },
     { id: "activity", label: "Activity log", icon: "activity", group: session.isPlatform ? "Platform" : "Centre", component: Activity,
       show: () => session.can(session.isPlatform ? "platform.activity.view" : "activity.view") },
     { id: "backups", label: "Backups", icon: "download", group: "Platform", component: Backups,
@@ -49,9 +42,13 @@
   const visible = $derived(SECTIONS.filter((s) => s.show()));
   const groups = $derived([...new Set(visible.map((s) => s.group))]);
   const tabs = $derived(visible.filter((s) => s.component));
-  const wanted = $derived(params.section ?? ({ "/settings/staff": "staff", "/settings/roles": "roles",
-    "/staff": "staff", "/activity": "activity" } as Record<string, string>)[router.path] ?? "profile");
+  const wanted = $derived(params.section ?? ({ "/activity": "activity" } as Record<string, string>)[router.path] ?? "profile");
   const current = $derived(tabs.find((s) => s.id === wanted) ?? tabs[0]);
+
+  const legacyAdminRoute = $derived(({ "/settings/staff": "/staff", "/settings/roles": "/roles" } as Record<string, string>)[router.path]);
+  $effect(() => {
+    if (legacyAdminRoute) navigate(`${legacyAdminRoute}${router.search}`, { replace: true });
+  });
 
   // An old link to a section that's since become its own page (Password): send it on, same as clicking it here.
   $effect(() => {

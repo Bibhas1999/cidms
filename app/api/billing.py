@@ -50,7 +50,14 @@ from app.schemas_billing import (
 )
 from app.services import bill_links
 from app.services.audit import AuditService
-from app.services.billing import BillFilters, BillingService, OverviewService, default_worklist_window, invoice_search
+from app.services.billing import (
+    BillFilters,
+    BillingService,
+    OverviewService,
+    default_worklist_window,
+    invoice_search,
+    payment_counts_toward_balance,
+)
 from app.services.catalogue import CatalogueService
 from app.services.patients import PatientService
 
@@ -90,7 +97,7 @@ def collection_history(
         raise Invalid("The start date must be before the end date.")
     date_conditions = [
         Payment.tenant_id == current.user.tenant_id, Payment.kind == "payment",
-        Invoice.bill_date < Payment.received_on, Invoice.status != "cancelled",
+        Invoice.bill_date < Payment.received_on, Invoice.status != "cancelled", payment_counts_toward_balance(),
     ]
     if date_from:
         date_conditions.append(Payment.received_on >= date_from)

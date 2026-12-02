@@ -20,7 +20,7 @@ from app.core.errors import Forbidden, Invalid, NotFound
 from app.core.money import ZERO, local_today, q2
 from app.core.security import CurrentUser
 from app.models import Department, Invoice, InvoiceItem, LabTest, Payment, ReferringDoctor, User
-from app.services.billing import CANCELLED, BillFilters, BillingService, invoice_search
+from app.services.billing import CANCELLED, BillFilters, BillingService, invoice_search, payment_counts_toward_balance
 from app.services.exports import Column, day_text, indian
 
 MODES = ("cash", "upi", "card", "bank", "other")
@@ -437,7 +437,8 @@ class ReportService:
         q = select(Payment, Invoice.invoice_no, Invoice.patient_name, Invoice.id).join(Invoice, Invoice.id == Payment.invoice_id).where(
             Payment.tenant_id == self.t, Payment.received_on >= p.date_from, Payment.received_on <= p.date_to,
             *((Payment.mode == p.mode,) if p.mode else ()),
-            *((Payment.kind == "payment", Invoice.bill_date < Payment.received_on) if p.dues_only else ()),
+            *((Payment.kind == "payment", Invoice.bill_date < Payment.received_on, payment_counts_toward_balance())
+              if p.dues_only else ()),
         )
         search_match = invoice_search(p.search)
         if search_match is not None:

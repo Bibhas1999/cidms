@@ -62,8 +62,8 @@ export const CLIENT_NAV: NavSection[] = [
   {
     heading: "Administration",
     items: [
-      { href: "/settings/staff", label: "Staff", icon: "users", permission: "staff.manage" },
-      { href: "/settings/roles", label: "Roles & permissions", icon: "shield", permission: "roles.manage" },
+      { href: "/staff", label: "Center Staffs", icon: "users", permission: "staff.manage" },
+      { href: "/roles", label: "Roles & permissions", icon: "shield", permission: "roles.manage" },
     ],
   },
   ...(import.meta.env.DEV ? [{ heading: "Monitoring", items: [{ href: "/dev/monitor", label: "Dev Monitor", icon: "activity" }] }] : []),
@@ -72,6 +72,6 @@ export const CLIENT_NAV: NavSection[] = [
 export const PLATFORM_NAV: NavSection[] = [
   { heading: "Overview", items: [{ href: "/", label: "Dashboard", icon: "dashboard" }] },
   { heading: "Clients", items: [{ href: "/clients", label: "Clients", icon: "building", permission: "platform.clients.view" }] },
-  { heading: "Administration", items: [{ href: "/settings/staff", label: "Staff", icon: "users", permission: "platform.staff.manage" }] },
+  { heading: "Administration", items: [{ href: "/staff", label: "Platform staff", icon: "users", permission: "platform.staff.manage" }] },
   ...(import.meta.env.DEV ? [{ heading: "Monitoring", items: [{ href: "/dev/monitor", label: "Dev Monitor", icon: "activity" }] }] : []),
 ];

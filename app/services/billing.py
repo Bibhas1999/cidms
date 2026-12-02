@@ -55,6 +55,11 @@ def invoice_search(search: str) -> ColumnElement[bool] | None:
     return or_(*conditions)
 
 
+def payment_counts_toward_balance() -> ColumnElement[bool]:
+    """Only receipts after the latest hold count toward the current bill balance."""
+    return or_(Invoice.held_at.is_(None), Payment.received_at > Invoice.held_at)
+
+
 def compute_discount(subtotal: Decimal, discount_type: str, value: Decimal) -> Decimal:
     if discount_type == "percent":
         amount = q2(subtotal * value / 100)

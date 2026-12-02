@@ -231,6 +231,25 @@ def test_collected_dues_search_mode_and_export_match(centre, books):
     assert invoice_no in {cell.value for row in ws.iter_rows() for cell in row}
 
 
+def test_collected_dues_excludes_receipts_before_last_hold(centre, books):
+    owner, front = centre["owner"], centre["front"]
+    invoice = books["c"]
+    url = f"/api/bills/{invoice['id']}"
+    held = owner.post(f"{url}/hold", json={"reason": "Correct the bill"})
+    assert held.status_code == 200, held.text
+    assert owner.post(f"{url}/confirm").status_code == 200
+
+    params = {"from": TODAY.isoformat(), "to": TODAY.isoformat(), "search": invoice["invoice_no"]}
+    result = front.get("/api/collection", params=params).json()
+    assert result["total"] == result["summary_total"] == 0
+    assert money(result["amount"]) == money(result["summary_amount"]) == 0
+
+    exported = front.get("/api/collection/export", params={**params, "format": "xlsx"})
+    assert exported.status_code == 200, exported.text
+    ws = load_workbook(io.BytesIO(exported.content)).active
+    assert invoice["invoice_no"] not in {cell.value for row in ws.iter_rows() for cell in row}
+
+
 def test_bills_export_matches_the_list_and_is_logged(centre, books):
     front, owner = centre["front"], centre["owner"]
     params = {"from": (TODAY - timedelta(days=60)).isoformat(), "to": TODAY.isoformat()}

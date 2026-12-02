@@ -52,12 +52,15 @@
     { path: "/tests", component: () => import("./pages/catalogue/Tests.svelte"), title: "Tests & Prices", ...CLIENT_ONLY },
     { path: "/doctors", component: () => import("./pages/catalogue/Doctors.svelte"), title: "Doctors & Hospitals", ...CLIENT_ONLY },
     { path: "/settings", component: () => import("./pages/settings/SettingsHub.svelte"), title: "Settings" },
+    { path: "/staff", component: () => import("./pages/Staff.svelte"), title: "Staff",
+      client: "staff.manage", platform: "platform.staff.manage" },
+    { path: "/roles", component: () => import("./pages/settings/Roles.svelte"), title: "Roles & permissions",
+      client: "roles.manage", platform: null },
     { path: "/settings/staff", component: () => import("./pages/settings/SettingsHub.svelte"), title: "Staff",
       client: "staff.manage", platform: "platform.staff.manage" },
     { path: "/settings/roles", component: () => import("./pages/settings/SettingsHub.svelte"), title: "Roles & permissions",
       client: "roles.manage", platform: null },
     { path: "/settings/:section", component: () => import("./pages/settings/SettingsHub.svelte"), title: "Settings" },
-    { path: "/staff", component: () => import("./pages/settings/SettingsHub.svelte"), title: "Settings" },
     { path: "/activity", component: () => import("./pages/settings/SettingsHub.svelte"), title: "Settings" },
     { path: "/clients", component: () => import("./pages/platform/Clients.svelte"), title: "Clients", client: null, platform: "platform.clients.view" },
     { path: "/change-password", component: () => import("./pages/ChangePassword.svelte"), title: "Change password" },
@@ -113,6 +116,9 @@
 
   const found = $derived(match(router.path));
   const route = $derived(found?.route);
+  const pageTitle = $derived(route?.path === "/staff"
+    ? session.isPlatform ? "Platform staff" : "Center Staffs"
+    : route?.title ?? "Not found");
   const params = $derived(found?.params ?? {});
   const allowed = $derived.by(() => {
     if (!route) return false;
@@ -141,7 +147,7 @@
     if (publicBillToken) return;  // PublicBill.svelte sets its own title once the centre's name is known
     const where = session.workspace?.name ? ` · ${session.workspace.name}` : "";
     const titles: Record<string, string> = { "/login": "Sign in", "/forgot-password": "Forgot password", "/reset-password": "Choose a new password", "/terms": "Terms and conditions" };
-    document.title = `${titles[router.path] ?? route?.title ?? "Not found"}${where} · CIDMS`;
+    document.title = `${titles[router.path] ?? pageTitle}${where} · CIDMS`;
   });
 </script>
 
@@ -182,7 +188,7 @@
 {:else if route?.bare && allowed}
   {@render guarded(route.component, params)}
 {:else}
-  <AppShell title={route?.title ?? "Not found"} available={AVAILABLE}>
+  <AppShell title={pageTitle} available={AVAILABLE}>
     {#if !route}
       <Message code="Error 404" title="Page not found" text="The address may be mistyped, or the page may have moved." />
     {:else if !allowed}
