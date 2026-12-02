@@ -93,10 +93,19 @@ def test_owner_adds_a_receptionist(page, alpha, live_server):
     page.get_by_label("Password", exact=True).fill("Test-password-1")
     page.get_by_role("button", name="Sign in").click()
     page.wait_for_url(f"http://alpha.{live_server}/")
-    # Open the dedicated staff settings route.
+    page.goto(f"http://alpha.{live_server}/settings")
+    settings_nav = page.get_by_role("navigation", name="Settings")
+    assert settings_nav.get_by_role("link", name="Staff and roles", exact=True).count() == 0
+    assert settings_nav.get_by_role("link", name="Roles & permissions", exact=True).count() == 0
+
+    page.goto(f"http://alpha.{live_server}/roles")
+    page.get_by_role("heading", name="Roles & permissions", exact=True).wait_for()
+    assert page.locator(".settings-nav").count() == 0
+
+    # The old settings URL redirects to the dedicated administration page.
     page.goto(f"http://alpha.{live_server}/settings/staff")
-    page.wait_for_url(f"http://alpha.{live_server}/settings/staff")
-    page.get_by_role("heading", name="Staff", exact=True).wait_for()
+    page.wait_for_url(f"http://alpha.{live_server}/staff")
+    page.get_by_role("heading", name="Center Staffs", exact=True).wait_for()
     page.get_by_role("button", name="Add a person").click()
     dialog = page.get_by_role("dialog", name="Add a person")
     dialog.get_by_label("Full name").fill("Piu Koley")
@@ -123,7 +132,7 @@ def test_a_screen_that_crashes_shows_a_fallback_and_reports_it(page, alpha, live
                                                                              "is_active": True, "must_change_password": False,
                                                                              "last_login_at": None, "created_at": "2026-01-01T00:00:00Z",
                                                                              "roles": [None]}], "total": 1, "page": 1, "size": 25}))
-    page.goto(f"http://alpha.{live_server}/settings/staff")
+    page.goto(f"http://alpha.{live_server}/staff")
     page.get_by_role("heading", name="This screen ran into a problem").wait_for()
     assert page.get_by_role("link", name="Bills", exact=True).is_visible()  # the rest of the app still works
     page.wait_for_timeout(300)
