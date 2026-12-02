@@ -8,7 +8,7 @@
   import Field from "../../components/Field.svelte";
   import Icon from "../../components/Icon.svelte";
   import { ApiError, get, newRequestKey, post, put } from "../../lib/api";
-  import { BILL_STATUS, LINE_STATUS, PAYMENT_MODES, modeLabel, paymentState, type Bill, type Doctor, type Patient, type PaymentMode } from "../../lib/bill-types";
+  import { BILL_STATUS, TEST_REPORT_STATUS, PAYMENT_MODES, modeLabel, paymentState, type Bill, type Doctor, type Patient, type PaymentMode } from "../../lib/bill-types";
   import { date, dateTime, rupees } from "../../lib/format";
   import { session } from "../../lib/session.svelte";
   import { notify, notifyError } from "../../lib/toast.svelte";
@@ -200,18 +200,20 @@
   // Reports: doctors write them; everyone can open a signed one (to print it for the patient).
   const canReport = $derived(session.can("reports.write") || session.can("reports.sign"));
 
-  // Each test's report: Pending -> Ready -> Delivered, set here on the bill (one test, or all at once).
+  // Test and report progress is shown with the same five states used by the bills list.
   const canProgress = $derived(session.can("reports.deliver") || session.can("worklist.update"));
   const liveLines = $derived(bill?.items.filter((l) => l.status !== "cancelled") ?? []);
   const notAll = (status: string) => liveLines.some((l) => l.status !== status);
   let progressBusy = $state(false);
 
-  async function setLine(line: { id: string; test_name: string }, status: string) {
+  async function setLine(line: { id: string; test_name: string }, reportStatus: string) {
     if (progressBusy) return;
+    const status = ({ pending: "billed", test_done: "scanned", report_ready: "reported", delivered: "delivered" } as Record<string, string>)[reportStatus];
+    if (!status) return; // Report not ready is reached by starting a report, not by changing test progress.
     progressBusy = true;
     try {
       await post(`/api/worklist/${line.id}/status`, { status });
-      notify(`${line.test_name}: ${LINE_STATUS[status][1].toLowerCase()}.`, { kind: "success" });
+      notify(`${line.test_name}: ${TEST_REPORT_STATUS[reportStatus][1].toLowerCase()}.`, { kind: "success" });
       await load();
     } catch (e) { notifyError(e); await load(); } finally { progressBusy = false; }
   }
@@ -257,7 +259,7 @@
         {/if}
       {/if}
       <a class="btn btn-outline" href="/bills/{bill.id}/print" target="_blank" rel="noopener"><Icon name="printer" /> Print</a>
-      {#if live && due > 0}<button class="btn btn-primary" onclick={openPay}><Icon name="wallet" /> Collect {rupees(due)}</button>{/if}
+      {#if live && bill.status !== "on_hold" && due > 0}<button class="btn btn-primary" onclick={openPay}><Icon name="wallet" /> Collect {rupees(due)}</button>{/if}
     </div>
   </div>
 
@@ -299,14 +301,15 @@
                   <td>
                     {#if live && canProgress && line.status !== "cancelled"}
                       <label class="sr-only" for="prog-{line.id}">Report for {line.test_name}</label>
-                      <select id="prog-{line.id}" class="select select-sm progress-select is-{line.status}" value={line.status} disabled={progressBusy}
+                      <select id="prog-{line.id}" class="select select-sm progress-select is-{line.status}" value={line.report_status} disabled={progressBusy}
                               onchange={(e) => setLine(line, e.currentTarget.value)}>
-                        <option value="billed">Pending</option>
-                        {#if line.status === "scanned"}<option value="scanned">In progress</option>{/if}
-                        <option value="reported">Ready</option>
+                        <option value="pending">Pending</option>
+                        <option value="test_done">Test done</option>
+                        <option value="report_not_ready" disabled>Report not ready</option>
+                        <option value="report_ready">Report ready</option>
                         <option value="delivered">Delivered</option>
                       </select>
-                    {:else}<span class="badge {LINE_STATUS[line.status][0]}">{LINE_STATUS[line.status][1]}</span>{/if}
+                    {:else}<span class="badge {TEST_REPORT_STATUS[line.report_status][0]}">{TEST_REPORT_STATUS[line.report_status][1]}</span>{/if}
                   </td>
                   <td class="num money">{rupees(line.unit_price)}</td>
                   <td class="num tabular">{line.quantity}</td>

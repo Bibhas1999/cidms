@@ -10,15 +10,16 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.billing import bill_filters
+from app.api.billing import bill_filters, collect_payments
 from app.api.deps import client_user
 from app.core.db import DB
 from app.core.errors import Forbidden
 from app.core.money import local_today
 from app.core.security import CurrentUser
-from app.models import TenantSettings
+from app.models import Invoice, TenantSettings
 from app.services.audit import AuditService
 from app.services.billing import BillFilters
 from app.services.exports import to_csv, to_docx, to_pdf, to_xlsx, to_xlsx_book
@@ -39,6 +40,28 @@ router = APIRouter(tags=["reports"])
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+@router.get("/api/collection/export")
+def export_collected_dues(
+    date_from: date | None = Query(None, alias="from"), date_to: date | None = Query(None, alias="to"),
+    all_time: bool = Query(False, alias="all"), format: str = Query("xlsx", pattern="^(xlsx|pdf)$"),
+    db: Session = DB, current: CurrentUser = Depends(collect_payments),
+):
+    """Export the collected-dues list using its received-date filter."""
+    reports = ReportService(db, current)
+    params = ReportParams(date_from=date_from, date_to=date_to, all_time=all_time, dues_only=True)
+    if params.all_time:
+        params.date_from = db.scalar(select(func.min(Invoice.bill_date)).where(Invoice.tenant_id == current.user.tenant_id)) or local_today()
+        params.date_to = local_today()
+    params.date_from, params.date_to = reports._range(params.date_from, params.date_to)
+    result = reports.payments(params)
+    result.title = "Collected dues"
+    result.subtitle = f"Payments received on bills dated before the payment date · {params.date_from} to {params.date_to}"
+    filename = file_name("collected-dues", params.date_from, params.date_to, format)
+    AuditService(db).record(current.user.tenant_id, current.id, "export.collection", "collection", "dues", {
+        "format": format, "from": str(params.date_from), "to": str(params.date_to), "rows": len(result.rows)})
+    return _file(db, current, result, format, filename)
 
 
 def can_view_reports(current: CurrentUser = Depends(client_user)) -> CurrentUser:

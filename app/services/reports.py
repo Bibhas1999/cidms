@@ -70,6 +70,7 @@ class ReportParams:
     group: str = "day"                # collection: one row per day | week | month | year
     department_id: uuid.UUID | None = None
     mode: str = ""                    # payments: only this payment mode
+    dues_only: bool = False            # payments: only payments on bills dated before they were received
 
 
 # Turnover-type figures are for the owner and centre admin (analytics.view, once the catalogue has it);
@@ -434,7 +435,8 @@ class ReportService:
     def payments(self, p: ReportParams) -> Report:
         q = (select(Payment, Invoice.invoice_no, Invoice.patient_name, Invoice.id).join(Invoice, Invoice.id == Payment.invoice_id)
              .where(Payment.tenant_id == self.t, Payment.received_on >= p.date_from, Payment.received_on <= p.date_to,
-                    *((Payment.mode == p.mode,) if p.mode else ()))
+                    *((Payment.mode == p.mode,) if p.mode else ()),
+                    *((Payment.kind == "payment", Invoice.bill_date < Payment.received_on) if p.dues_only else ()))
              .order_by(Payment.received_at).limit(ROW_CAP + 1))
         found = self.db.execute(q).all()
         capped = len(found) > ROW_CAP

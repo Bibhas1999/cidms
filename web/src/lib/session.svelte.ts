@@ -37,15 +37,15 @@ class Session {
     // /api/workspace + /api/auth/me loop, and the top loader flickering).
     const before = untrack(() => this.me?.id);
     try {
-      this.workspace = await get<Workspace>("/api/workspace");
-      if (this.workspace.kind !== "none") {
-        try {
-          this.me = await get<Me>("/api/auth/me");
-        } catch (e) {
-          if (!(e instanceof ApiError) || e.status !== 401) throw e;
-          this.me = null;
-        }
-      }
+      // Both endpoints read the host and session independently. Fetching in parallel avoids serial network
+      // latency on every full app start; /auth/me's expected 401 still means "signed out".
+      const meRequest = get<Me>("/api/auth/me").catch((e) => {
+        if (e instanceof ApiError && e.status === 401) return null;
+        throw e;
+      });
+      const [workspace, me] = await Promise.all([get<Workspace>("/api/workspace"), meRequest]);
+      this.workspace = workspace;
+      this.me = workspace.kind === "none" ? null : me;
       this.offlineStart = false;
       this.#keep();
     } catch (e) {

@@ -87,6 +87,23 @@ class BillingService:
         row = self.db.scalar(q)
         if row is None:
             raise NotFound("We couldn't find that bill.")
+        if row.items:
+            report_states = dict(self.db.execute(
+                select(TestReport.invoice_item_id, TestReport.status).where(
+                    TestReport.tenant_id == self.tenant_id,
+                    TestReport.invoice_item_id.in_([item.id for item in row.items]),
+                )
+            ).all())
+            for item in row.items:
+                report = report_states.get(item.id)
+                item.report_status = (
+                    "none" if item.status == CANCELLED else
+                    "pending" if item.status == "billed" else
+                    "report_not_ready" if item.status == "scanned" and report in ("draft", "final") else
+                    "test_done" if item.status == "scanned" else
+                    "report_ready" if item.status == "reported" else
+                    "delivered"
+                )
         return row
 
     def query(self, f: "BillFilters"):

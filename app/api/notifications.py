@@ -146,6 +146,17 @@ def list_notifications(unread: bool | None = None, kind: str = Query("", max_len
     return Page(items=[NotificationOut.model_validate(n) for n in items], total=total, page=p.page, size=p.size)
 
 
+@router.get("/notifications/bootstrap")
+def notification_bootstrap(db: Session = DB, current: CurrentUser = Depends(get_current_user)):
+    """The bell's initial state in one request instead of three competing page-load requests."""
+    items, total = svc.page(db, current.id, page_no=1, size=8)
+    return {
+        "items": [NotificationOut.model_validate(n) for n in items], "total": total,
+        "unread": svc.unread_count(db, current.id),
+        "preferences": _prefs_out(svc.preferences(db, current.id)),
+    }
+
+
 @router.get("/notifications/unread-count", response_model=CountOut)
 def unread_count(v: Viewer = Depends(quiet_viewer)):
     with scoped_session(v.tenant_id, platform=v.is_platform) as db:

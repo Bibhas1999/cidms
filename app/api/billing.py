@@ -5,7 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Paging, client_user, paging
@@ -74,6 +74,41 @@ def collection_today(db: Session = DB, current: CurrentUser = Depends(collect_pa
                    "bill_date": invoice.bill_date, "patient_name": invoice.patient_name, "amount": payment.amount,
                    "mode": payment.mode, "reference": payment.reference, "received_at": payment.received_at,
                    "received_by_name": payment.received_by_name}
+                  for payment, invoice in rows],
+    }
+
+
+@router.get("/collection")
+def collection_history(
+    date_from: date | None = Query(None, alias="from"), date_to: date | None = Query(None, alias="to"),
+    page: int = Query(1, ge=1, le=100_000), size: int = Query(25, ge=1, le=100),
+    db: Session = DB, current: CurrentUser = Depends(collect_payments),
+):
+    """Payments received against bills dated before the payment date, in the selected received-date range."""
+    if date_from and date_to and date_from > date_to:
+        raise Invalid("The start date must be before the end date.")
+    conditions = [
+        Payment.tenant_id == current.user.tenant_id, Payment.kind == "payment",
+        Invoice.bill_date < Payment.received_on, Invoice.status != "cancelled",
+    ]
+    if date_from:
+        conditions.append(Payment.received_on >= date_from)
+    if date_to:
+        conditions.append(Payment.received_on <= date_to)
+    total, amount = db.execute(
+        select(func.count(Payment.id), func.coalesce(func.sum(Payment.amount), 0))
+        .join(Invoice, Invoice.id == Payment.invoice_id).where(*conditions)
+    ).one()
+    rows = db.execute(
+        select(Payment, Invoice).join(Invoice, Invoice.id == Payment.invoice_id).where(*conditions)
+        .order_by(Payment.received_at.desc()).offset((page - 1) * size).limit(size)
+    ).all()
+    return {
+        "total": total, "amount": amount, "page": page, "size": size,
+        "items": [{"id": payment.id, "invoice_id": invoice.id, "invoice_no": invoice.invoice_no,
+                   "bill_date": invoice.bill_date, "patient_name": invoice.patient_name, "amount": payment.amount,
+                   "mode": payment.mode, "reference": payment.reference, "received_at": payment.received_at,
+                   "received_on": payment.received_on, "received_by_name": payment.received_by_name}
                   for payment, invoice in rows],
     }
 

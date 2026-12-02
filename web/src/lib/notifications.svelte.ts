@@ -12,7 +12,6 @@
 
 import { post, put } from "./api";
 import { navigate } from "./router.svelte";
-import type { Page } from "./types";
 
 export type Severity = "info" | "success" | "warning" | "danger";
 
@@ -29,6 +28,7 @@ export interface Notice {
 
 export interface KindPref { code: string; label: string; description: string; audience: string; can_mute: boolean; enabled: boolean }
 export interface Preferences { kinds: KindPref[]; browser_popups: boolean }
+interface Bootstrap { items: Notice[]; total: number; unread: number; preferences: Preferences }
 
 const POLL_MS = 30_000;
 
@@ -103,7 +103,6 @@ class NotificationStore {
     if (this.#running) return;
     this.#running = true;
     void this.refresh();
-    void quiet<Preferences>("/api/notifications/preferences").then((p) => (this.popups = p.browser_popups)).catch(() => {});
     document.addEventListener("visibilitychange", this.#visibility);
     if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", this.#fromWorker);
     this.#connect();
@@ -125,12 +124,10 @@ class NotificationStore {
 
   async refresh(): Promise<void> {
     try {
-      const [page, count] = await Promise.all([
-        quiet<Page<Notice>>(`/api/notifications?size=${LATEST}`),
-        quiet<{ count: number }>("/api/notifications/unread-count"),
-      ]);
-      this.items = page.items;
-      this.unread = count.count;
+      const state = await quiet<Bootstrap>("/api/notifications/bootstrap");
+      this.items = state.items;
+      this.unread = state.unread;
+      this.popups = state.preferences.browser_popups;
       this.loaded = true;
     } catch { /* the bell just stays as it was */ }
   }
