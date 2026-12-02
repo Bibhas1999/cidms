@@ -30,6 +30,7 @@ def analyst(current: CurrentUser = Depends(client_user)) -> CurrentUser:
     return current
 
 
+
 def filters(date_from: date | None = Query(None, alias="from"), date_to: date | None = Query(None, alias="to"),
             department_id: uuid.UUID | None = None, doctor: str = Query("", pattern=UUID_OR_SELF),
             created_by: uuid.UUID | None = None) -> AnalyticsFilters:
