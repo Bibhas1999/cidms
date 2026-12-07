@@ -45,7 +45,7 @@
     if (open) { open = false; return; }
     place();
     open = true;
-    queueMicrotask(() => (menu?.querySelector("a:not([aria-disabled]),button:not(:disabled)") as HTMLElement | null)?.focus());
+    queueMicrotask(() => (menu?.querySelector("a:not([aria-disabled]),button:not(:disabled)") as HTMLElement | null)?.focus({ preventScroll: true }));
   }
 
   $effect(() => {
