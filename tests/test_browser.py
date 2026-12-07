@@ -129,13 +129,17 @@ def test_bill_list_actions_keep_bill_tasks_without_patient_details(page, alpha, 
     bill = api.post("/api/bills", json={
         "patient": {"name": "Tapasi Mondal", "age_years": 40, "gender": "female", "mobile": "9000011111"},
         "lines": [{"test_id": test_id}],
+        "payments": [],
+        "hold": False,
     })
     assert bill.status_code == 201, bill.text
     bill = bill.json()
+    assert float(bill["due"]) > 0, bill
     confirmed = api.post(f"/api/bills/{bill['id']}/confirm")
     assert confirmed.status_code == 200, confirmed.text
     bill = confirmed.json()
     assert bill["status"] == "confirmed"
+    assert float(bill["due"]) > 0, bill
 
     page.goto(f"http://alpha.{live_server}/login")
     page.get_by_label("Email").fill("owner@alpha.in")
