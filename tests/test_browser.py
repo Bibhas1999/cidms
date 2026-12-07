@@ -141,10 +141,8 @@ def test_bill_list_actions_keep_bill_tasks_without_patient_details(page, alpha, 
     row.wait_for()
     row.get_by_role("button", name=f"Actions for {bill['invoice_no']}").click()
     menu = page.get_by_role("menu", name=f"Actions for {bill['invoice_no']}")
-    assert menu.get_by_role("menuitem", name="View bill").is_visible()
-    assert menu.get_by_role("menuitem", name="Print").is_visible()
-    assert menu.get_by_role("menuitem", name="Put on hold").is_visible()
-    assert menu.get_by_role("menuitem", name="Collect due").is_visible()
+    for label in ("View bill", "Print", "Put on hold", "Collect due"):
+        menu.get_by_role("menuitem", name=label).wait_for(state="visible")
     assert menu.get_by_role("menuitem", name="Patient's details").count() == 0
     assert page.errors == []
 
