@@ -17,6 +17,9 @@
 # The server keeps its own /opt/supreme-dms/.env.production; it is never in git or in GitHub.
 name: CI/CD
 
+permissions:
+  contents: read
+
 # Runs on every push to main (tests, then deploys), on pull requests into main (tests only), and by hand
 # (Actions > CI/CD > Run workflow, on main: tests, then deploys).
 on:
