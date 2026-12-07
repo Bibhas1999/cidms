@@ -56,6 +56,7 @@
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") { open = false; button?.focus(); }
       if (e.key === "Tab") open = false;
+      if (["PageUp", "PageDown", "Home", "End"].includes(e.key)) open = false;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         const items = [...(menu?.querySelectorAll<HTMLElement>("a,button:not(:disabled)") ?? [])];
@@ -66,12 +67,14 @@
     const away = () => (open = false);
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", key);
-    window.addEventListener("scroll", away, { capture: true, passive: true });
+    window.addEventListener("wheel", away, { capture: true, passive: true });
+    window.addEventListener("touchmove", away, { capture: true, passive: true });
     window.addEventListener("resize", away);
     return () => {
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("keydown", key);
-      window.removeEventListener("scroll", away, { capture: true });
+      window.removeEventListener("wheel", away, { capture: true });
+      window.removeEventListener("touchmove", away, { capture: true });
       window.removeEventListener("resize", away);
     };
   });
