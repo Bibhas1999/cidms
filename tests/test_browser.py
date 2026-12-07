@@ -118,6 +118,37 @@ def test_owner_adds_a_receptionist(page, alpha, live_server):
     assert page.errors == []
 
 
+def test_bill_list_actions_keep_bill_tasks_without_patient_details(page, alpha, live_server):
+    from tests.conftest import browser
+
+    make_user(alpha, "owner@alpha.in", ["owner"])
+    api = browser("alpha.localhost")
+    api.login("owner@alpha.in")
+    department = api.post("/api/departments", json={"name": "Pathology"}).json()["id"]
+    test_id = api.post("/api/tests", json={"name": "CBC", "department_id": department, "price": "250"}).json()["id"]
+    bill = api.post("/api/bills", json={
+        "patient": {"name": "Tapasi Mondal", "age_years": 40, "gender": "female", "mobile": "9000011111"},
+        "lines": [{"test_id": test_id}],
+    }).json()
+
+    page.goto(f"http://alpha.{live_server}/login")
+    page.get_by_label("Email").fill("owner@alpha.in")
+    page.get_by_label("Password", exact=True).fill("Test-password-1")
+    page.get_by_role("button", name="Sign in").click()
+    page.wait_for_url(f"http://alpha.{live_server}/")
+    page.goto(f"http://alpha.{live_server}/bills")
+    row = page.get_by_role("row", name=bill["invoice_no"])
+    row.wait_for()
+    row.get_by_role("button", name=f"Actions for {bill['invoice_no']}").click()
+    menu = page.get_by_role("menu", name=f"Actions for {bill['invoice_no']}")
+    assert menu.get_by_role("menuitem", name="View bill").is_visible()
+    assert menu.get_by_role("menuitem", name="Print").is_visible()
+    assert menu.get_by_role("menuitem", name="Put on hold").is_visible()
+    assert menu.get_by_role("menuitem", name="Collect due").is_visible()
+    assert menu.get_by_role("menuitem", name="Patient's details").count() == 0
+    assert page.errors == []
+
+
 def test_date_filters_default_to_today(page, alpha, live_server):
     make_user(alpha, "owner@alpha.in", ["owner"])
     page.goto(f"http://alpha.{live_server}/login")

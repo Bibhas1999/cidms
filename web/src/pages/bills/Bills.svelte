@@ -159,7 +159,6 @@
         catch (e) { notifyError(e, { title: "Couldn't put the bill on hold" }); }
       } }] : []),
       ...(live && Number(b.due) > 0 ? [{ label: "Collect due", icon: "wallet", href: `/bills/${b.id}?collect=1`, hint: `${rupees(b.due)} still to pay` }] : []),
-      { label: "Patient's details", icon: "user", href: `/patients/${b.patient_id}` },
     ];
   }
 
