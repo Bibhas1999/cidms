@@ -118,6 +118,19 @@ def test_owner_adds_a_receptionist(page, alpha, live_server):
     assert page.errors == []
 
 
+def test_successful_api_request_clears_stale_browser_offline_state(page, alpha, live_server):
+    make_user(alpha, "owner@alpha.in", ["owner"])
+    page.add_init_script("Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });")
+    page.goto(f"http://alpha.{live_server}/login")
+    page.get_by_label("Email").fill("owner@alpha.in")
+    page.get_by_label("Password", exact=True).fill("Test-password-1")
+    page.get_by_role("button", name="Sign in").click()
+    page.wait_for_url(f"http://alpha.{live_server}/")
+    page.get_by_role("heading", name="Good", exact=False).wait_for()
+    page.locator(".offline-banner").wait_for(state="hidden")
+    assert page.errors == []
+
+
 def test_bill_list_actions_keep_bill_tasks_without_patient_details(page, alpha, live_server):
     from tests.conftest import browser
 
