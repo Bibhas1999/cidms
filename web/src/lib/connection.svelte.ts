@@ -28,6 +28,7 @@ class Connection {
   markUp(): void {
     if (this.#timer) { clearInterval(this.#timer); this.#timer = null; }
     const was = this.usable;
+    this.online = true;
     this.reachable = true;
     if (!was && this.usable) this.#listeners.forEach((fn) => fn());
   }
