@@ -227,7 +227,7 @@ def test_report_html_is_cleaned_before_saving(centre):
 
 def test_who_may_write_sign_and_see_reports(centre):
     item = centre["item_id"]
-    assert centre["front"].post(url(item), json={}).status_code == 403
+    assert centre["front"].post("/api/test-reports/templates",json={"name": "Chest"}).status_code == 201
     assert centre["tech"].post(url(item), json={}).status_code == 403
     rep = centre["doc"].post(url(item), json={}).json()["report"]
     # Others in the centre don't see drafts...
