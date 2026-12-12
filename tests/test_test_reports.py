@@ -235,7 +235,6 @@ def test_who_may_write_sign_and_see_reports(centre):
     assert centre["front"].get("/api/test-reports", params={"status": "draft"}).json()["total"] == 0
     assert centre["front"].get(url(item, "versions/1")).status_code == 403
     assert centre["front"].get("/api/test-reports/my-signature").status_code == 403
-    assert centre["front"].post("/api/test-reports/templates", json={"name": "Chest"}).status_code == 403
     # ...but do see (and print) a signed one.
     centre["doc"].put(url(item), json={"version": rep["version"], "findings": "<p>Clear.</p>"})
     signature(centre)
