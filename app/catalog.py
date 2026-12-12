@@ -45,8 +45,9 @@ ROLES: dict[str, tuple[str, str, str, set[str]]] = {
     "owner": ("Owner", "client", "Everything in the centre", ALL_CLIENT),
     # Restoring puts every record back to an earlier moment: the owner's call, not the day-to-day admin's.
     "admin": ("Centre admin", "client", "Runs the centre day to day", ALL_CLIENT - {"backups.manage"}),
-    "receptionist": ("Receptionist", "client", "Patients, bills, payments and appointments",
-                     {"patients.manage", "billing.create", "payments.collect", "appointments.manage", "reports.deliver"}),
+    "receptionist": ("Receptionist", "client", "Front desk, payments, appointments and catalogue management",
+                     {"patients.manage", "billing.create", "payments.collect", "appointments.manage", "reports.deliver",
+                      "catalogue.manage"}),
     "technician": ("Technician", "client", "Worklist and images", {"worklist.update", "reports.deliver"}),
     "doctor": ("Doctor / radiologist", "client", "Reports and consultations",
                {"reports.write", "reports.sign", "consultations.write", "worklist.update", "reports.deliver"}),

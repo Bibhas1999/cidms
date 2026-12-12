@@ -436,9 +436,22 @@ def test_the_database_itself_keeps_the_money_consistent(centre):
         db.rollback()
 
 
-def test_catalogue_changes_need_permission_and_names_are_unique(centre):
+def test_receptionist_can_manage_catalogue_and_names_are_unique(centre):
     front, owner = centre["front"], centre["owner"]
-    assert front.post("/api/departments", json={"name": "Cardiology"}).status_code == 403
+    department = front.post("/api/departments", json={"name": "Cardiology"})
+    assert department.status_code == 201
+    test_type = front.post("/api/test-types", json={"name": "Ultrasound"})
+    assert test_type.status_code == 201
+    test = front.post("/api/tests", json={"name": "Abdominal ultrasound", "department_id": department.json()["id"],
+                                          "test_type_id": test_type.json()["id"], "price": "800"})
+    assert test.status_code == 201
+    edited = front.put(f"/api/tests/{test.json()['id']}", json={"name": "Abdominal ultrasound", "department_id": department.json()["id"],
+                                                                "test_type_id": test_type.json()["id"], "price": "850", "is_active": True})
+    assert edited.status_code == 200 and money(edited.json()["price"]) == Decimal("850.00")
+    doctor = front.post("/api/doctors", json={"name": "Dr. Front Desk"})
+    assert doctor.status_code == 201
+    edited_doctor = front.put(f"/api/doctors/{doctor.json()['id']}", json={"name": "Dr. Front Desk Updated", "qualification": "", "phone": ""})
+    assert edited_doctor.status_code == 200
     assert owner.post("/api/departments", json={"name": "radiology"}).status_code == 409
     assert front.get("/api/tests", params={"search": "x-ray"}).json()["items"][0]["name"] == "Chest X-ray PA"
 

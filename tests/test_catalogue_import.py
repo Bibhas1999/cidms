@@ -127,8 +127,8 @@ def test_uploads_are_private_and_checked(owner, alpha):
     front = browser("alpha.localhost")
     front.login("front@alpha.in")
     assert front.get(f"/api/uploads/{up}").status_code == 404  # someone else's upload
-    assert front.post("/api/uploads", json={"filename": "a.csv", "size": 10, "purpose": "catalogue"}).status_code == 403
-    assert front.post("/api/catalogue/departments/bulk", json={"rows": [{"name": "X-ray"}]}).status_code == 403
+    assert front.post("/api/uploads", json={"filename": "a.csv", "size": 10, "purpose": "catalogue"}).status_code == 201
+    assert front.post("/api/catalogue/departments/bulk", json={"rows": [{"name": "X-ray"}]}).status_code == 201
 
 
 def test_a_bad_file_or_sheet_says_what_is_wrong(owner):

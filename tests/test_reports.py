@@ -283,6 +283,27 @@ def test_bills_export_matches_the_list_and_is_logged(centre, books):
     assert len(logs) == 4 and logs[0].details["rows"] == 4 and logs[1].details["filters"] == {"payment": "due"}
 
 
+def test_test_catalogue_export_matches_filters_and_is_logged(centre):
+    front = centre["front"]
+    params = {"search": "cbc", "department_id": centre["pathology"], "active": "true", "format": "xlsx"}
+    response = front.get("/api/catalogue/tests/export", params=params)
+    assert response.status_code == 200
+    assert f'tests-{TODAY.isoformat()}.xlsx' in response.headers["content-disposition"]
+    worksheet = load_workbook(io.BytesIO(response.content)).active
+    assert [cell.value for cell in worksheet[4]] == ["Test", "Short code", "Department", "Type", "Price", "Status"]
+    rows = list(worksheet.iter_rows(min_row=5, values_only=True))
+    assert rows == [("CBC", None, "Pathology", "Blood", 250.5, "Active")]
+
+    pdf = front.get("/api/catalogue/tests/export", params={**params, "format": "pdf"})
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    with scoped_session(centre["tenant"].id) as db:
+        logs = db.scalars(select(ActivityLog).where(ActivityLog.action == "export.tests").order_by(ActivityLog.id)).all()
+    assert len(logs) == 2 and logs[0].details == {
+        "format": "xlsx", "filters": {"search": "cbc", "department_id": str(centre["pathology"]), "active": True},
+        "rows": 1, "total": 1,
+    }
+
+
 def test_bills_csv_export_matches_the_list_and_is_logged(centre, books):
     owner = centre["owner"]
     r = owner.get("/api/exports/bills.csv", params=WIDE)

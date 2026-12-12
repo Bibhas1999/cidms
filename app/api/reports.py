@@ -22,9 +22,11 @@ from app.core.security import CurrentUser
 from app.models import Invoice, TenantSettings
 from app.services.audit import AuditService
 from app.services.billing import BillFilters
+from app.services.catalogue import CatalogueService
 from app.services.exports import to_csv, to_docx, to_pdf, to_xlsx, to_xlsx_book
 from app.services.reports import (
     CATALOGUE,
+    ROW_CAP,
     Report,
     ReportParams,
     ReportService,
@@ -88,6 +90,33 @@ def _file(db: Session, current: CurrentUser, report: Report, fmt: str, name: str
                       landscape=report.landscape, generated_by=current.user.full_name)
         media = "application/pdf"
     return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@router.get("/api/catalogue/tests/export")
+def export_test_catalogue(
+    search: str = Query("", max_length=100), department_id: uuid.UUID | None = None, active: bool | None = None,
+    format: str = Query("xlsx", pattern="^(xlsx|pdf)$"), db: Session = DB, current: CurrentUser = Depends(client_user),
+):
+    """Export the test catalogue with the same search, department and active filters as the Tests page."""
+    tests, total = CatalogueService(db, current).tests(search, department_id, active, 1, ROW_CAP)
+    subtitle = f"{len(tests):,} tests"
+    if total > len(tests):
+        subtitle = f"First {len(tests):,} of {total:,} matching tests (export limit)"
+    report = Report(
+        name="test-catalogue", title="Tests and prices", subtitle=subtitle,
+        columns=[("name", "Test", "text"), ("code", "Short code", "text"), ("department", "Department", "text"),
+                 ("type", "Type", "text"), ("price", "Price", "money"), ("status", "Status", "text")],
+        rows=[{"name": test.name, "code": test.code, "department": test.department.name,
+               "type": test.test_type.name if test.test_type else "", "price": test.price,
+               "status": "Active" if test.is_active else "Switched off"} for test in tests],
+        landscape=True,
+    )
+    filters = {"search": search, "department_id": str(department_id) if department_id else "", "active": active}
+    AuditService(db).record(current.user.tenant_id, current.id, "export.tests", "test", "", {
+        "format": format, "filters": {key: value for key, value in filters.items() if value not in (None, "")},
+        "rows": len(tests), "total": total,
+    })
+    return _file(db, current, report, format, file_name("tests", None, None, format))
 
 
 # ---------- the bills list as a file ----------

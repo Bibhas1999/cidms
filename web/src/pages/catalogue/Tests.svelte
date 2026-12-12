@@ -3,6 +3,7 @@
   import Button from "../../components/Button.svelte";
   import BulkAddDialog from "../../components/BulkAddDialog.svelte";
   import DataTable from "../../components/DataTable.svelte";
+  import ExportMenu from "../../components/ExportMenu.svelte";
   import FormDialog from "../../components/FormDialog.svelte";
   import Field from "../../components/Field.svelte";
   import FilterBar from "../../components/FilterBar.svelte";
@@ -30,6 +31,7 @@
   const department = $derived(router.query.get("department") ?? "");
   const showOff = $derived(router.query.get("all") === "1");
   const canManage = $derived(session.can("catalogue.manage"));
+  const exportQuery = $derived({ search, department_id: department || undefined, active: showOff ? undefined : true });
 
   let data = $state<Page<LabTest> | null>(null);
   let loadError = $state("");
@@ -142,7 +144,11 @@
 
 <PageHeader eyebrow="Catalogue" title="Tests & Prices" description="The tests the centre offers, what each costs, and how they're grouped.">
   {#snippet actions()}
-    {#if canManage && tab === "tests"}<Button variant="primary" icon="plus" onclick={() => (bulkOpen = true)}>Add tests</Button>{/if}
+    {#if tab === "tests"}
+      <ExportMenu path="/api/catalogue/tests/export" kind="report" query={exportQuery} label="Export"
+                  disabled={!data || data.total === 0 || loading} />
+      {#if canManage}<Button variant="primary" icon="plus" onclick={() => (bulkOpen = true)}>Add tests</Button>{/if}
+    {/if}
   {/snippet}
 </PageHeader>
 
